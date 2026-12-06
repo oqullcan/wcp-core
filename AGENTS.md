@@ -42,6 +42,7 @@ apis that any project can call.
 - fmt, clippy -D warnings, test --all-features, check --no-default-features,
   cargo deny/audit, publish --dry-run.
 - review hpke updates; rerun kat.
+- run `python3 tools/pqc_scan.py . --fail-on high` before release; keep it at zero findings.
 
 ## refs
 - anthropic/openai joint statement (2026-12-05)

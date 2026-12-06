@@ -16,6 +16,7 @@
 - add no-alloc path using hpke `inout` apis for embedded callers — done
 - add inout interop with the alloc api — done
 - add fuzz targets for `open` and `Envelope::parse` — done
+- add a crypto inventory scan to ci — done
 - run `cargo deny` and `cargo audit` in ci — done
 - add msrv and stable toolchain matrix in ci — done
 - document dependency update policy and rerun kat on every hpke bump — done

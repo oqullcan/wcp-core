@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -9,7 +9,7 @@ keywords = ["cryptography", "post-quantum", "kem", "hpke", "encryption"]
 categories = ["cryptography", "no-std"]
 documentation = "https://docs.rs/wcp-core"
 readme = "README.md"
-exclude = [".github/"]
+exclude = [".github/", "fuzz/", "tools/"]
 
 [package.metadata.docs.rs]
 all-features = true

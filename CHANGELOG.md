@@ -1,5 +1,10 @@
 # changelog
 
+## 0.5.1
+
+- add a vendored crypto inventory scanner under `tools/` and run it in ci.
+- scanner reports zero weak-crypto findings on this repo.
+
 ## 0.5.0
 
 - add optional `sig` feature with ml-dsa-65 (fips 204) sign and verify.
