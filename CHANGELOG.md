@@ -1,5 +1,10 @@
 # changelog
 
+## 0.3.5
+
+- expand api tests: invalid enc, oversized inputs, long info prefix, export.
+- document that `export` does not authenticate the envelope.
+
 ## 0.3.4
 
 - pass `cargo deny check` and `cargo audit` locally.

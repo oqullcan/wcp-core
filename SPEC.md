@@ -39,6 +39,10 @@ with version or suite breaks decryption.
 - `open`: parse header, hpke base mode setup, then `open(ct, aad)`.
 - `export`: hpke exporter with caller context.
 
+`export` does not authenticate the envelope: it ignores the ciphertext and
+tag, so a tampered envelope or wrong key yields a different secret instead of
+an error. call `open` first when authenticity matters.
+
 base mode gives no sender authentication. psk or auth modes are out of scope.
 
 ## no alloc

@@ -1,4 +1,7 @@
-use wcp_core::{Error, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, info, open, seal};
+use wcp_core::{
+    ENC_LEN, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export, info, open,
+    seal, write_info,
+};
 
 #[test]
 fn roundtrip() {
@@ -78,4 +81,65 @@ fn bad_key_length() {
         PrivateKey::from_seed(&[0; 10]),
         Err(Error::BadLength)
     ));
+    assert!(matches!(
+        KeyPair::from_seed(&[0; 10]),
+        Err(Error::BadLength)
+    ));
+    assert_eq!(PublicKey::from_bytes(&[0xff; 1184]), Err(Error::BadKey));
+}
+
+#[test]
+fn bad_enc() {
+    let kp = KeyPair::generate();
+    let inf = info(b"app", b"ctx");
+    let mut env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    for b in &mut env[HEADER_LEN..HEADER_LEN + ENC_LEN] {
+        *b = 0xff;
+    }
+    assert_eq!(open(&inf, kp.private(), &env, b""), Err(Error::Crypto));
+}
+
+#[test]
+fn oversized_inputs() {
+    let kp = KeyPair::generate();
+    let inf = info(b"app", b"ctx");
+    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+
+    let mut big = env.clone();
+    big.extend_from_slice(&[0u8; 1 << 16]);
+    assert_eq!(open(&inf, kp.private(), &big, b""), Err(Error::Crypto));
+
+    let mut huge = vec![0u8; 1 << 20];
+    huge[..env.len()].copy_from_slice(&env);
+    assert_eq!(open(&inf, kp.private(), &huge, b""), Err(Error::Crypto));
+
+    let long_prefix = vec![0u8; u16::MAX as usize + 1];
+    let mut buf = vec![0u8; long_prefix.len() + 2];
+    assert_eq!(
+        write_info(&mut buf, &long_prefix, b""),
+        Err(Error::BadLength)
+    );
+}
+
+#[test]
+fn export_is_deterministic() {
+    let kp = KeyPair::from_ikm(&[3; 32]);
+    let inf = info(b"app", b"export");
+    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+
+    let mut a = [0u8; 32];
+    let mut b = [0u8; 32];
+    export(&inf, kp.private(), &env, b"", b"ctx", &mut a).unwrap();
+    export(&inf, kp.private(), &env, b"ignored", b"ctx", &mut b).unwrap();
+    assert_eq!(a, b);
+
+    let mut c = [0u8; 32];
+    export(&inf, kp.private(), &env, b"", b"other", &mut c).unwrap();
+    assert_ne!(a, c);
+
+    // export does not authenticate the ciphertext, so a wrong key succeeds
+    // with a different secret instead of returning an error.
+    let other = KeyPair::from_ikm(&[4; 32]);
+    export(&inf, other.private(), &env, b"", b"ctx", &mut c).unwrap();
+    assert_ne!(a, c);
 }
