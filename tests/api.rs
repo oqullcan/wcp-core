@@ -6,7 +6,7 @@ use wcp_core::{
 #[test]
 fn roundtrip() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"ctx");
+    let inf = info(b"app", b"ctx").unwrap();
     let env = seal(&inf, kp.public(), b"secret", b"aad").unwrap();
     assert_eq!(env[0], VERSION);
     assert_eq!(env[1], SUITE);
@@ -17,7 +17,7 @@ fn roundtrip() {
 fn wrong_key() {
     let a = KeyPair::generate();
     let b = KeyPair::generate();
-    let inf = info(b"app", b"ctx");
+    let inf = info(b"app", b"ctx").unwrap();
     let env = seal(&inf, a.public(), b"secret", b"").unwrap();
     assert_eq!(open(&inf, b.private(), &env, b""), Err(Error::Crypto));
 }
@@ -25,7 +25,7 @@ fn wrong_key() {
 #[test]
 fn tampered_ct() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"ctx");
+    let inf = info(b"app", b"ctx").unwrap();
     let mut env = seal(&inf, kp.public(), b"secret", b"aad").unwrap();
     let last = env.len() - 1;
     env[last] ^= 1;
@@ -35,7 +35,7 @@ fn tampered_ct() {
 #[test]
 fn bad_header() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"ctx");
+    let inf = info(b"app", b"ctx").unwrap();
     let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
 
     let mut v = env.clone();
@@ -43,7 +43,7 @@ fn bad_header() {
     assert_eq!(open(&inf, kp.private(), &v, b""), Err(Error::BadVersion));
 
     let mut v = env.clone();
-    v[1] = 2;
+    v[1] = 3;
     assert_eq!(open(&inf, kp.private(), &v, b""), Err(Error::BadSuite));
 
     assert_eq!(
@@ -55,13 +55,19 @@ fn bad_header() {
 #[test]
 fn wrong_info_or_aad() {
     let kp = KeyPair::generate();
-    let env = seal(&info(b"app", b"ctx"), kp.public(), b"secret", b"aad").unwrap();
+    let env = seal(
+        &info(b"app", b"ctx").unwrap(),
+        kp.public(),
+        b"secret",
+        b"aad",
+    )
+    .unwrap();
     assert_eq!(
-        open(&info(b"app", b"other"), kp.private(), &env, b"aad"),
+        open(&info(b"app", b"other").unwrap(), kp.private(), &env, b"aad"),
         Err(Error::Crypto)
     );
     assert_eq!(
-        open(&info(b"app", b"ctx"), kp.private(), &env, b"other"),
+        open(&info(b"app", b"ctx").unwrap(), kp.private(), &env, b"other"),
         Err(Error::Crypto)
     );
 }
@@ -91,7 +97,7 @@ fn bad_key_length() {
 #[test]
 fn bad_enc() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"ctx");
+    let inf = info(b"app", b"ctx").unwrap();
     let mut env = seal(&inf, kp.public(), b"secret", b"").unwrap();
     for b in &mut env[HEADER_LEN..HEADER_LEN + ENC_LEN] {
         *b = 0xff;
@@ -99,10 +105,20 @@ fn bad_enc() {
     assert_eq!(open(&inf, kp.private(), &env, b""), Err(Error::Crypto));
 }
 
+#[cfg(not(feature = "hybrid"))]
+#[test]
+fn suite2_rejected_without_feature() {
+    let kp = KeyPair::generate();
+    let inf = info(b"app", b"ctx").unwrap();
+    let mut bytes = vec![VERSION, 2];
+    bytes.extend_from_slice(&[0u8; 1120 + 16]);
+    assert_eq!(open(&inf, kp.private(), &bytes, b""), Err(Error::BadSuite));
+}
+
 #[test]
 fn oversized_inputs() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"ctx");
+    let inf = info(b"app", b"ctx").unwrap();
     let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
 
     let mut big = env.clone();
@@ -119,12 +135,13 @@ fn oversized_inputs() {
         write_info(&mut buf, &long_prefix, b""),
         Err(Error::BadLength)
     );
+    assert_eq!(info(&long_prefix, b""), Err(Error::BadLength));
 }
 
 #[test]
 fn export_is_deterministic() {
     let kp = KeyPair::from_ikm(&[3; 32]);
-    let inf = info(b"app", b"export");
+    let inf = info(b"app", b"export").unwrap();
     let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
 
     let mut a = [0u8; 32];

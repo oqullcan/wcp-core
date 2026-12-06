@@ -27,7 +27,7 @@
 
 - add psk hpke mode — done (0.4.0)
 - add auth hpke mode — not applicable to ml-kem (no authenticated encapsulation)
-- add optional x25519mlkem768 hybrid mode (rfc 10024) behind a non-default feature
+- add optional x25519mlkem768 hybrid mode (rfc 10024) behind a non-default feature — done (0.6.0, x-wing)
 - add ml-dsa-65 signature helper behind a non-default feature — done (0.5.0)
 - define a versioned suite negotiation format in spec.md
 - keep classical primitives out of every default path

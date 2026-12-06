@@ -12,6 +12,7 @@ libfuzzer-sys = "0.4"
 
 [dependencies.wcp-core]
 path = ".."
+features = ["hybrid"]
 
 [[bin]]
 name = "parse"

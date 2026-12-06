@@ -24,20 +24,26 @@ pub struct Envelope<'a> {
 impl<'a> Envelope<'a> {
     /// parse an envelope.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, Error> {
-        if bytes.len() < HEADER_LEN + ENC_LEN + TAG_LEN {
+        if bytes.len() < HEADER_LEN + TAG_LEN {
             return Err(Error::BadLength);
         }
         if bytes[0] != VERSION {
             return Err(Error::BadVersion);
         }
-        if bytes[1] != SUITE {
-            return Err(Error::BadSuite);
+        let enc_len = match bytes[1] {
+            SUITE => ENC_LEN,
+            #[cfg(feature = "hybrid")]
+            crate::hybrid::SUITE => crate::hybrid::ENC_LEN,
+            _ => return Err(Error::BadSuite),
+        };
+        if bytes.len() < HEADER_LEN + enc_len + TAG_LEN {
+            return Err(Error::BadLength);
         }
         Ok(Self {
             version: bytes[0],
             suite: bytes[1],
-            enc: &bytes[HEADER_LEN..HEADER_LEN + ENC_LEN],
-            ct: &bytes[HEADER_LEN + ENC_LEN..],
+            enc: &bytes[HEADER_LEN..HEADER_LEN + enc_len],
+            ct: &bytes[HEADER_LEN + enc_len..],
         })
     }
 
@@ -53,6 +59,10 @@ impl<'a> Envelope<'a> {
     }
 }
 
+pub(crate) fn header(suite: u8) -> [u8; HEADER_LEN] {
+    [VERSION, suite]
+}
+
 /// write hpke info into a caller-provided buffer.
 pub fn write_info(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
     let len = 2 + prefix.len() + context.len();
@@ -66,28 +76,42 @@ pub fn write_info(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize
 }
 
 /// build hpke info in a vec.
+///
+/// returns `bad length` if the prefix is longer than `u16::max`.
 #[cfg(feature = "alloc")]
-pub fn info(prefix: &[u8], context: &[u8]) -> Vec<u8> {
+pub fn info(prefix: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
+    if prefix.len() > u16::MAX as usize {
+        return Err(Error::BadLength);
+    }
     let mut out = alloc::vec![0u8; 2 + prefix.len() + context.len()];
-    let n = write_info(&mut out, prefix, context).expect("sized buffer");
+    let n = write_info(&mut out, prefix, context)?;
     out.truncate(n);
-    out
+    Ok(out)
 }
 
-fn fill_aad<'a>(buf: &'a mut [u8], aad: &[u8]) -> Result<&'a [u8], Error> {
+fn fill_aad<'a>(buf: &'a mut [u8], suite: u8, aad: &[u8]) -> Result<&'a [u8], Error> {
     if buf.len() != HEADER_LEN + aad.len() {
         return Err(Error::BadLength);
     }
-    buf[..HEADER_LEN].copy_from_slice(&HEADER);
+    buf[..HEADER_LEN].copy_from_slice(&header(suite));
     buf[HEADER_LEN..].copy_from_slice(aad);
     Ok(buf)
 }
 
 #[cfg(feature = "alloc")]
-fn full_aad(aad: &[u8]) -> Vec<u8> {
+pub(crate) fn full_aad(suite: u8, aad: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + aad.len());
-    out.extend_from_slice(&HEADER);
+    out.extend_from_slice(&header(suite));
     out.extend_from_slice(aad);
+    out
+}
+
+#[cfg(feature = "alloc")]
+pub(crate) fn frame(suite: u8, enc: &[u8], ct: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(HEADER_LEN + enc.len() + ct.len());
+    out.extend_from_slice(&header(suite));
+    out.extend_from_slice(enc);
+    out.extend_from_slice(ct);
     out
 }
 
@@ -105,7 +129,7 @@ pub fn seal_inout(
     if out.len() < needed {
         return Err(Error::BadLength);
     }
-    let full = fill_aad(aad_buf, aad)?;
+    let full = fill_aad(aad_buf, SUITE, aad)?;
     let pk = pk.hpke()?;
     let (enc, mut ctx) =
         hpke::setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Base, &pk, info, rng)?;
@@ -133,10 +157,13 @@ pub fn open_inout(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     let env = Envelope::parse(bytes)?;
+    if env.suite != SUITE {
+        return Err(Error::BadSuite);
+    }
     if env.ct.len() < TAG_LEN || out.len() < env.ct.len() - TAG_LEN {
         return Err(Error::BadLength);
     }
-    let full = fill_aad(aad_buf, aad)?;
+    let full = fill_aad(aad_buf, SUITE, aad)?;
     let (body, tag_bytes) = env.ct.split_at(env.ct.len() - TAG_LEN);
     let tag = <hpke::aead::AeadTag<Aead> as Deserializable>::from_bytes(tag_bytes)?;
     let sk = sk.hpke()?;
@@ -149,19 +176,63 @@ pub fn open_inout(
 }
 
 #[cfg(feature = "alloc")]
-fn finish_sender(
-    enc: <Kem as KemTrait>::EncappedKey,
-    mut ctx: hpke::aead::AeadCtxS<Aead, Kdf, Kem>,
+pub(crate) fn seal_base<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    pk: &K::PublicKey,
+    pt: &[u8],
+    aad: &[u8],
+    rng: &mut impl hpke::rand_core::CryptoRng,
+) -> Result<Vec<u8>, Error> {
+    let (enc, mut ctx) =
+        hpke::setup_sender_with_rng::<Aead, Kdf, K>(&OpModeS::Base, pk, info, rng)?;
+    let ct = ctx.seal(pt, &full_aad(suite, aad))?;
+    Ok(frame(suite, enc.to_bytes().as_slice(), &ct))
+}
+
+#[cfg(feature = "std")]
+pub(crate) fn seal_base_sys<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    pk: &K::PublicKey,
     pt: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let ct = ctx.seal(pt, &full_aad(aad))?;
-    let enc_bytes = enc.to_bytes();
-    let mut out = Vec::with_capacity(HEADER_LEN + enc_bytes.len() + ct.len());
-    out.extend_from_slice(&HEADER);
-    out.extend_from_slice(enc_bytes.as_slice());
-    out.extend_from_slice(&ct);
-    Ok(out)
+    let (enc, mut ctx) = hpke::setup_sender::<Aead, Kdf, K>(&OpModeS::Base, pk, info)?;
+    let ct = ctx.seal(pt, &full_aad(suite, aad))?;
+    Ok(frame(suite, enc.to_bytes().as_slice(), &ct))
+}
+
+#[cfg(feature = "alloc")]
+pub(crate) fn open_base<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    sk: &K::PrivateKey,
+    env: &Envelope<'_>,
+    aad: &[u8],
+) -> Result<Vec<u8>, Error> {
+    if env.suite != suite {
+        return Err(Error::BadSuite);
+    }
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
+    Ok(ctx.open(env.ct, &full_aad(suite, aad))?)
+}
+
+pub(crate) fn export_base<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    sk: &K::PrivateKey,
+    env: &Envelope<'_>,
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    if env.suite != suite {
+        return Err(Error::BadSuite);
+    }
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
+    Ok(recv.export(ctx, out)?)
 }
 
 /// seal with caller-provided randomness.
@@ -173,27 +244,20 @@ pub fn seal_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
-    let pk = pk.hpke()?;
-    let (enc, ctx) = hpke::setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Base, &pk, info, rng)?;
-    finish_sender(enc, ctx, pt, aad)
+    seal_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, rng)
 }
 
 /// seal with system randomness.
 #[cfg(feature = "std")]
 pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-    let pk = pk.hpke()?;
-    let (enc, ctx) = hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Base, &pk, info)?;
-    finish_sender(enc, ctx, pt, aad)
+    seal_base_sys::<Kem>(SUITE, info, &pk.hpke()?, pt, aad)
 }
 
 /// open an envelope.
 #[cfg(feature = "alloc")]
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
-    let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc)?;
-    let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Base, &sk, &enc, info)?;
-    Ok(ctx.open(env.ct, &full_aad(aad))?)
+    open_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad)
 }
 
 /// pre-shared key and its id.
@@ -222,9 +286,10 @@ pub fn seal_psk_with_rng(
 ) -> Result<Vec<u8>, Error> {
     let bundle = psk_bundle(psk)?;
     let pk = pk.hpke()?;
-    let (enc, ctx) =
+    let (enc, mut ctx) =
         hpke::setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info, rng)?;
-    finish_sender(enc, ctx, pt, aad)
+    let ct = ctx.seal(pt, &full_aad(SUITE, aad))?;
+    Ok(frame(SUITE, enc.to_bytes().as_slice(), &ct))
 }
 
 /// seal with a pre-shared key and system randomness.
@@ -238,8 +303,9 @@ pub fn seal_psk(
 ) -> Result<Vec<u8>, Error> {
     let bundle = psk_bundle(psk)?;
     let pk = pk.hpke()?;
-    let (enc, ctx) = hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info)?;
-    finish_sender(enc, ctx, pt, aad)
+    let (enc, mut ctx) = hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info)?;
+    let ct = ctx.seal(pt, &full_aad(SUITE, aad))?;
+    Ok(frame(SUITE, enc.to_bytes().as_slice(), &ct))
 }
 
 /// open a psk envelope.
@@ -253,25 +319,27 @@ pub fn open_psk(
 ) -> Result<Vec<u8>, Error> {
     let bundle = psk_bundle(psk)?;
     let env = Envelope::parse(bytes)?;
+    if env.suite != SUITE {
+        return Err(Error::BadSuite);
+    }
     let sk = sk.hpke()?;
     let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc)?;
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Psk(bundle), &sk, &enc, info)?;
-    Ok(ctx.open(env.ct, &full_aad(aad))?)
+    Ok(ctx.open(env.ct, &full_aad(SUITE, aad))?)
 }
 
 /// export a secret from an envelope.
+///
+/// `aad` is accepted for symmetry but not used: the hpke exporter does not
+/// authenticate the ciphertext. call `open` first when authenticity matters.
 pub fn export(
     info: &[u8],
     sk: &PrivateKey,
     bytes: &[u8],
-    aad: &[u8],
+    _aad: &[u8],
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
-    let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc)?;
-    let recv = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Base, &sk, &enc, info)?;
-    let _ = aad;
-    Ok(recv.export(ctx, out)?)
+    export_base::<Kem>(SUITE, info, &sk.hpke()?, &env, ctx, out)
 }

@@ -1,0 +1,192 @@
+//! optional x25519 + ml-kem-768 hybrid suite.
+
+use hpke::{Deserializable, Kem as KemTrait, Serializable};
+use zeroize::Zeroize;
+
+use crate::Error;
+#[cfg(feature = "std")]
+use crate::env::seal_base_sys;
+use crate::env::{Envelope, export_base, open_base, seal_base};
+
+#[cfg(feature = "alloc")]
+use alloc::vec::Vec;
+
+/// suite id: x-wing (x25519 + ml-kem-768) / shake128 / aes-gcm-128.
+pub const SUITE: u8 = 2;
+
+/// public key length in bytes.
+pub const PUBLIC_LEN: usize = 1216;
+
+/// private seed length in bytes.
+pub const PRIVATE_LEN: usize = 32;
+
+/// encapsulated key length in bytes.
+pub const ENC_LEN: usize = 1120;
+
+/// hybrid kem type.
+///
+/// X-Wing as implemented by hpke 0.15.2 (draft-connolly-cfrg-xwing-kem-06,
+/// kem id `0x647a`). this is not rfc 10024's X25519MLKEM768 combiner, though
+/// both combine x25519 with ml-kem-768.
+///
+/// the variant that rejects non-contributory x25519 input is used.
+pub type Kem = hpke::kem::XWingRejectNonContrib;
+
+/// public key.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PublicKey([u8; PUBLIC_LEN]);
+
+/// private seed.
+pub struct PrivateKey([u8; PRIVATE_LEN]);
+
+impl Drop for PrivateKey {
+    fn drop(&mut self) {
+        self.0.zeroize();
+    }
+}
+
+impl PublicKey {
+    /// parse a public key.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        if bytes.len() != PUBLIC_LEN {
+            return Err(Error::BadLength);
+        }
+        let mut out = [0u8; PUBLIC_LEN];
+        out.copy_from_slice(bytes);
+        <<Kem as KemTrait>::PublicKey as Deserializable>::from_bytes(&out)
+            .map_err(|_| Error::BadKey)?;
+        Ok(Self(out))
+    }
+
+    /// raw bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    fn hpke(&self) -> Result<<Kem as KemTrait>::PublicKey, Error> {
+        <<Kem as KemTrait>::PublicKey as Deserializable>::from_bytes(&self.0)
+            .map_err(|_| Error::BadKey)
+    }
+}
+
+impl PrivateKey {
+    /// parse a private seed.
+    pub fn from_seed(seed: &[u8]) -> Result<Self, Error> {
+        if seed.len() != PRIVATE_LEN {
+            return Err(Error::BadLength);
+        }
+        let mut out = [0u8; PRIVATE_LEN];
+        out.copy_from_slice(seed);
+        let check = <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(&out);
+        let key = Self(out);
+        out.zeroize();
+        check.map_err(|_| Error::BadKey)?;
+        Ok(key)
+    }
+
+    /// raw seed.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    fn hpke(&self) -> Result<<Kem as KemTrait>::PrivateKey, Error> {
+        <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(&self.0)
+            .map_err(|_| Error::BadKey)
+    }
+}
+
+/// key pair.
+pub struct KeyPair {
+    private: PrivateKey,
+    public: PublicKey,
+}
+
+impl KeyPair {
+    /// generate a key pair from system randomness.
+    #[cfg(feature = "std")]
+    pub fn generate() -> Self {
+        let (sk, pk) = <Kem as KemTrait>::gen_keypair();
+        Self::from_hpke(sk, pk)
+    }
+
+    /// derive a key pair from input keying material.
+    pub fn from_ikm(ikm: &[u8]) -> Self {
+        let (sk, pk) = <Kem as KemTrait>::derive_keypair(ikm);
+        Self::from_hpke(sk, pk)
+    }
+
+    /// rebuild a key pair from a private seed.
+    pub fn from_seed(seed: &[u8]) -> Result<Self, Error> {
+        let private = PrivateKey::from_seed(seed)?;
+        let sk = private.hpke()?;
+        let pk = <Kem as KemTrait>::sk_to_pk(&sk);
+        let mut out = [0u8; PUBLIC_LEN];
+        out.copy_from_slice(pk.to_bytes().as_slice());
+        Ok(Self {
+            private,
+            public: PublicKey(out),
+        })
+    }
+
+    /// public key.
+    pub fn public(&self) -> &PublicKey {
+        &self.public
+    }
+
+    /// private key.
+    pub fn private(&self) -> &PrivateKey {
+        &self.private
+    }
+
+    fn from_hpke(sk: <Kem as KemTrait>::PrivateKey, pk: <Kem as KemTrait>::PublicKey) -> Self {
+        let mut sk_bytes = sk.to_bytes();
+        let mut seed = [0u8; PRIVATE_LEN];
+        let mut key = [0u8; PUBLIC_LEN];
+        seed.copy_from_slice(sk_bytes.as_slice());
+        key.copy_from_slice(pk.to_bytes().as_slice());
+        sk_bytes[..].zeroize();
+        let private = PrivateKey(seed);
+        seed.zeroize();
+        Self {
+            private,
+            public: PublicKey(key),
+        }
+    }
+}
+
+/// seal with caller-provided randomness.
+#[cfg(feature = "alloc")]
+pub fn seal_with_rng(
+    info: &[u8],
+    pk: &PublicKey,
+    pt: &[u8],
+    aad: &[u8],
+    rng: &mut impl hpke::rand_core::CryptoRng,
+) -> Result<Vec<u8>, Error> {
+    seal_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, rng)
+}
+
+/// seal with system randomness.
+#[cfg(feature = "std")]
+pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+    seal_base_sys::<Kem>(SUITE, info, &pk.hpke()?, pt, aad)
+}
+
+/// open an envelope.
+#[cfg(feature = "alloc")]
+pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+    let env = Envelope::parse(bytes)?;
+    open_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad)
+}
+
+/// export a secret from an envelope.
+pub fn export(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    let env = Envelope::parse(bytes)?;
+    export_base::<Kem>(SUITE, info, &sk.hpke()?, &env, ctx, out)
+}

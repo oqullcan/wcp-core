@@ -1,5 +1,18 @@
 # changelog
 
+## 0.6.0
+
+- add non-default `hybrid` feature: x-wing (x25519 + ml-kem-768) suite `0x02`.
+- add suite-aware envelope parsing and `hybrid` key types, seal, open, export.
+- keep suite `0x01` pure pq as the default; suites never mix.
+- add hybrid tests: roundtrip, suite confusion, tampering, keys, fixed rng.
+- pin a suite `0x02` kat vector in `tests/data/hybrid.txt`.
+- use `XWingRejectNonContrib` and document that it is X-Wing draft-06, not rfc 10024.
+- zeroize serialized private-key temporaries.
+- `info` now returns `Result` instead of panicking on an oversized prefix.
+- document that `export` does not authenticate and ignores `aad`.
+- fuzz targets now build with the `hybrid` feature.
+
 ## 0.5.1
 
 - add a vendored crypto inventory scanner under `tools/` and run it in ci.

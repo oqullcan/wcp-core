@@ -1,6 +1,6 @@
 [licenses]
-# BSD-3-Clause comes from x25519-dalek via hpke's mlkem feature (x-wing).
-# we never call x-wing; it is an upstream dependency, not a default path.
+# BSD-3-Clause comes from x25519-dalek through x-wing, used only by the
+# non-default hybrid feature.
 allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]
 
 [advisories]

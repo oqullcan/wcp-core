@@ -3,23 +3,31 @@
 ## version and suite
 
 - version: `0x01`
-- suite: `0x01` — ml-kem-768 / shake128 / aes-gcm-128
+- suite `0x01`: ml-kem-768 / shake128 / aes-gcm-128 (default)
+- suite `0x02`: x-wing (x25519 + ml-kem-768) / shake128 / aes-gcm-128
+  (only with the non-default `hybrid` feature)
 
-other versions and suites are rejected.
+other versions and suites are rejected. a caller can only open the suites it
+has enabled; the default build rejects suite `0x02` with `bad suite`.
 
 ## bytes
 
 ```text
-version | suite | enc | ct
-1       1       1088 n+16
+version | suite | enc       | ct
+1       1       1088        n+16
+1       2       1120        n+16
 ```
 
 `enc` is the hpke encapsulated key. `ct` is aead ciphertext plus a 16-byte tag.
+the enc length is determined by the suite byte, then the total length is
+checked.
 
 ## key encoding
 
-- public key: 1184 bytes, ml-kem-768 encapsulation key.
-- private key: 64-byte seed, zeroized on drop.
+- suite 1 public key: 1184 bytes, ml-kem-768 encapsulation key.
+- suite 1 private key: 64-byte seed, zeroized on drop.
+- suite 2 public key: 1216 bytes, x-wing encapsulation key.
+- suite 2 private key: 32-byte seed, zeroized on drop.
 
 lengths are checked before parsing. malformed keys return `bad key`.
 
@@ -57,6 +65,20 @@ an application mixes modes. opening with the wrong mode, key or id fails with
 
 auth mode is out of scope for ml-kem, which does not support authenticated
 encapsulation.
+
+## hybrid suite
+
+with the `hybrid` feature, `hybrid::seal`, `hybrid::open` and `hybrid::export`
+use suite `0x02`. the kem is x-wing: x25519 combined with ml-kem-768, using
+the variant that rejects non-contributory x25519 input.
+
+this is x-wing as implemented by hpke 0.15.2 (draft-connolly-cfrg-xwing-kem-06,
+kem id `0x647a`), not rfc 10024's X25519MLKEM768 combiner. both combine
+x25519 with ml-kem-768 but they are not byte-compatible. interop requires the
+same kem and draft on both ends.
+
+the hybrid suite is not a default path. it exists for interop during a
+migration and must be requested explicitly. the default remains pure ml-kem.
 
 ## signatures
 
@@ -122,3 +144,5 @@ references:
   verifies the ml-kem-768 and aes-gcm-128 composition.
 - `tests/data/env.txt`: local suite `0x01` vector with fixed ikm and rng.
   verifies envelope framing for the default suite.
+- `tests/data/hybrid.txt`: local suite `0x02` vector with fixed ikm and rng.
+  pins the exact hybrid envelope bytes.

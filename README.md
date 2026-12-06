@@ -18,7 +18,7 @@ rng and buffers; call `seal` and `open` on byte slices.
 | aead | aes-gcm-128 |
 | hpke | rfc 9180 + draft-ietf-hpke-pq-04 |
 | classical defaults | none |
-| hybrid fallback | none |
+| hybrid | optional, non-default feature |
 
 additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
 
@@ -35,7 +35,7 @@ additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
 use wcp_core::{KeyPair, info, open, seal};
 
 let keys = KeyPair::generate();
-let ctx = info(b"myapp", b"record-1");
+let ctx = info(b"myapp", b"record-1").unwrap();
 let env = seal(&ctx, keys.public(), b"payload", b"aad").unwrap();
 let plain = open(&ctx, keys.private(), &env, b"aad").unwrap();
 assert_eq!(plain, b"payload");
@@ -48,6 +48,12 @@ with `KeyPair::from_seed`. private seeds are zeroized on drop.
 
 `seal_psk` and `open_psk` add a pre-shared key on top of the pq kem. the mode
 is not encoded in the envelope, so bind it in `info` when mixing modes.
+
+## hybrid suite
+
+with `--features hybrid`, `hybrid::seal` and `hybrid::open` use suite `0x02`:
+x-wing (x25519 + ml-kem-768). it is a non-default transitional option for
+interop; the default path stays pure ml-kem.
 
 ## signatures
 

@@ -5,7 +5,7 @@ const KEY: [u8; 32] = [9; 32];
 #[test]
 fn psk_roundtrip() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"psk");
+    let inf = info(b"app", b"psk").unwrap();
     let psk = Psk {
         key: &KEY,
         id: b"device-1",
@@ -21,7 +21,7 @@ fn psk_roundtrip() {
 #[test]
 fn wrong_psk_or_id_fails() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"psk");
+    let inf = info(b"app", b"psk").unwrap();
     let psk = Psk {
         key: &KEY,
         id: b"device-1",
@@ -50,7 +50,7 @@ fn wrong_psk_or_id_fails() {
 #[test]
 fn modes_do_not_mix() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"psk");
+    let inf = info(b"app", b"psk").unwrap();
     let psk = Psk {
         key: &KEY,
         id: b"device-1",
@@ -69,7 +69,7 @@ fn modes_do_not_mix() {
 #[test]
 fn bad_bundle() {
     let kp = KeyPair::generate();
-    let inf = info(b"app", b"psk");
+    let inf = info(b"app", b"psk").unwrap();
     let psk = Psk { key: &KEY, id: b"" };
     assert_eq!(
         seal_psk(&inf, kp.public(), &psk, b"secret", b""),

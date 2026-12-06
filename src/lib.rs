@@ -8,7 +8,7 @@
 //! use wcp_core::{KeyPair, info, open, seal};
 //!
 //! let keys = KeyPair::generate();
-//! let ctx = info(b"app", b"record-1");
+//! let ctx = info(b"app", b"record-1").unwrap();
 //! let env = seal(&ctx, keys.public(), b"payload", b"aad").unwrap();
 //! assert_eq!(open(&ctx, keys.private(), &env, b"aad").unwrap(), b"payload");
 //! ```
@@ -22,6 +22,9 @@ extern crate std;
 pub mod env;
 /// error type.
 pub mod err;
+/// optional hybrid suite.
+#[cfg(feature = "hybrid")]
+pub mod hybrid;
 /// key types.
 pub mod key;
 /// optional ml-dsa-65 signatures.

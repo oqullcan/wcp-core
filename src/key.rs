@@ -48,9 +48,11 @@ impl PrivateKey {
         }
         let mut out = [0u8; PRIVATE_LEN];
         out.copy_from_slice(seed);
-        <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(&out)
-            .map_err(|_| Error::BadKey)?;
-        Ok(Self(out))
+        let check = <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(&out);
+        let key = Self(out);
+        out.zeroize();
+        check.map_err(|_| Error::BadKey)?;
+        Ok(key)
     }
 
     /// raw seed.
@@ -110,14 +112,17 @@ impl KeyPair {
     }
 
     fn from_hpke(sk: <Kem as KemTrait>::PrivateKey, pk: <Kem as KemTrait>::PublicKey) -> Self {
-        let sk_bytes = sk.to_bytes();
+        let mut sk_bytes = sk.to_bytes();
         let pk_bytes = pk.to_bytes();
         let mut seed = [0u8; PRIVATE_LEN];
         let mut key = [0u8; PUBLIC_LEN];
         seed.copy_from_slice(sk_bytes.as_slice());
         key.copy_from_slice(pk_bytes.as_slice());
+        sk_bytes[..].zeroize();
+        let private = PrivateKey(seed);
+        seed.zeroize();
         Self {
-            private: PrivateKey(seed),
+            private,
             public: PublicKey(key),
         }
     }
