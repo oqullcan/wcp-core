@@ -11,6 +11,9 @@ documentation = "https://docs.rs/wcp-core"
 readme = "README.md"
 exclude = [".github/"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
 hpke = { version = "0.15.2", default-features = false, features = ["mlkem", "aes"] }
 zeroize = { version = "1", default-features = false }

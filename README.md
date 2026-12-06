@@ -1,18 +1,33 @@
 # wcp-core
 
+[![crates.io](https://img.shields.io/crates/v/wcp-core.svg)](https://crates.io/crates/wcp-core)
+[![docs.rs](https://docs.rs/wcp-core/badge.svg)](https://docs.rs/wcp-core)
+[![license](https://img.shields.io/crates/l/wcp-core.svg)](#license)
+
 post-quantum sealed envelopes for rust.
 
 small, embeddable library. no runtime, no i/o, no global state. bring your own
 rng and buffers; call `seal` and `open` on byte slices.
 
-## default suite
+## why
 
-- kem: ml-kem-768 (fips 203)
-- kdf: shake128
-- aead: aes-gcm-128
-- hpke: rfc 9180 + draft-ietf-hpke-pq-04
+| property | value |
+| --- | --- |
+| kem | ml-kem-768, fips 203 |
+| kdf | shake128 |
+| aead | aes-gcm-128 |
+| hpke | rfc 9180 + draft-ietf-hpke-pq-04 |
+| classical defaults | none |
+| hybrid fallback | none |
 
-no classical asymmetric crypto in the default path. no hybrid fallback.
+additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
+
+## docs
+
+- `SPEC.md` — wire format and threat model
+- `SECURITY.md` — reporting and support policy
+- `ROADMAP.md` — planned work
+- `CHANGELOG.md` — releases
 
 ## use
 
@@ -38,4 +53,6 @@ see `SPEC.md`.
 post-quantum confidentiality and integrity. the library does not hide metadata
 and makes no anonymity claim. see `SECURITY.md`.
 
-license: mit or apache-2.0.
+## license
+
+mit or apache-2.0.

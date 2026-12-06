@@ -6,6 +6,7 @@
 - verify `no_std + alloc` build on `wasm32-unknown-unknown`.
 - add msrv and wasm checks to ci.
 - add dependency audit config.
+- polish readme and docs.rs metadata.
 
 ## 0.2.0
 
