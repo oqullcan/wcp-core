@@ -1,5 +1,10 @@
 # changelog
 
+## 0.3.2
+
+- add cargo-fuzz targets for envelope parsing and opening.
+- smoke-run both targets on nightly.
+
 ## 0.3.1
 
 - raise msrv to 1.100 and update ci matrix.

@@ -15,7 +15,7 @@
 - add an explicit `wasm` feature that documents caller-provided rng requirements — done
 - add no-alloc path using hpke `inout` apis for embedded callers — done
 - add inout interop with the alloc api — done
-- add fuzz targets for `open` and `Envelope::parse`
+- add fuzz targets for `open` and `Envelope::parse` — done
 - run `cargo deny` and `cargo audit` in ci — config done, local run pending
 - add msrv and stable toolchain matrix in ci — done
 - document dependency update policy and rerun kat on every hpke bump
