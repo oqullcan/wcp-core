@@ -1,5 +1,12 @@
 # changelog
 
+## 0.3.1
+
+- raise msrv to 1.100 and update ci matrix.
+- confirm dependencies at latest compatible versions.
+- document age-inspired header binding and nsa advisory reading in spec.md.
+- add optional x25519mlkem768 hybrid mode to roadmap.
+
 ## 0.3.0
 
 - add roadmap for portability, authentication, and stability phases.

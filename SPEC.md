@@ -60,6 +60,23 @@ provides confidentiality, integrity and post-quantum kem resistance.
 does not hide metadata, does not provide anonymity, and does not authenticate
 the sender. traffic analysis and replay handling belong to the caller.
 
+## design notes
+
+age 0.13 uses hkdf-sha256 with explicit labels (`header`, `payload`),
+hmac-sha256 over the header, and chacha20-poly1305 for the payload stream in
+64 kib chunks. its post-quantum recipient uses hpke base mode with
+`XWingRejectNonContrib` (ml-kem-768 + x25519), hkdf-sha256 and
+chacha20-poly1305.
+
+filippo's nsa advisory reading: move off 256-bit ecc, move to ml-kem and
+ml-dsa quickly, treat rsa-3072 and p-384 as stopgaps, and use
+x25519mlkem768 hybrid where a transition is needed.
+
+this library takes the explicit-label and authenticated-header ideas. the
+header is bound into the aead aad, so a separate hmac is not duplicated.
+classic asymmetric crypto stays out of the default path; hybrid support is
+planned as a non-default option.
+
 ## standards alignment
 
 - fips 203 — ml-kem-768

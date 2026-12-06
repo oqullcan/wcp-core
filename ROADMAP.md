@@ -25,6 +25,7 @@
 ## 0.4.0 — optional authentication
 
 - add psk and auth hpke modes behind explicit non-default features
+- add optional x25519mlkem768 hybrid mode (rfc 10024) behind a non-default feature
 - add ml-dsa-65 signature helper behind a non-default feature
 - define a versioned suite negotiation format in spec.md
 - keep classical primitives out of every default path
