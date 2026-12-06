@@ -1,5 +1,12 @@
 # changelog
 
+## unreleased
+
+- add roadmap for portability, authentication, and stability phases.
+- verify `no_std + alloc` build on `wasm32-unknown-unknown`.
+- add msrv and wasm checks to ci.
+- add dependency audit config.
+
 ## 0.2.0
 
 - replace the template `add` api with a post-quantum sealed-envelope api.
