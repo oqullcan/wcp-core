@@ -1,5 +1,10 @@
 # changelog
 
+## 0.3.3
+
+- add interop test: hpke-rs with the libcrux backend opens our envelopes.
+- allow MPL-2.0 for dev-only dependencies in deny.toml.
+
 ## 0.3.2
 
 - add cargo-fuzz targets for envelope parsing and opening.

@@ -19,7 +19,7 @@
 - run `cargo deny` and `cargo audit` in ci — config done, local run pending
 - add msrv and stable toolchain matrix in ci — done
 - document dependency update policy and rerun kat on every hpke bump
-- add interop test against another hpke implementation
+- add interop test against another hpke implementation — done (hpke-rs/libcrux)
 - expand api tests with malformed enc lengths, oversized inputs, and export checks
 
 ## 0.4.0 — optional authentication

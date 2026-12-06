@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -20,6 +20,8 @@ zeroize = { version = "1", default-features = false }
 
 [dev-dependencies]
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
+hpke-rs = { version = "0.8.1", features = ["libcrux-no-sys-rng", "draft-ietf-hpke-pq"] }
+hpke-rs-libcrux = { version = "0.8.1", features = ["draft-ietf-hpke-pq"] }
 serde_json = "1"
 hex = "0.4"
 
