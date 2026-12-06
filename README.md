@@ -49,6 +49,11 @@ with `KeyPair::from_seed`. private seeds are zeroized on drop.
 `seal_psk` and `open_psk` add a pre-shared key on top of the pq kem. the mode
 is not encoded in the envelope, so bind it in `info` when mixing modes.
 
+## signatures
+
+with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::SigKeyPair`,
+`sign` and `verify`. it is off by default.
+
 ## no alloc
 
 with `--no-default-features`, use `seal_inout` and `open_inout`. the caller

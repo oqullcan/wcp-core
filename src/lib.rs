@@ -24,6 +24,9 @@ pub mod env;
 pub mod err;
 /// key types.
 pub mod key;
+/// optional ml-dsa-65 signatures.
+#[cfg(feature = "sig")]
+pub mod sig;
 
 pub use env::{Envelope, Psk, export, open_inout, seal_inout, write_info};
 #[cfg(feature = "alloc")]

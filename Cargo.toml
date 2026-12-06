@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -17,6 +17,7 @@ all-features = true
 [dependencies]
 hpke = { version = "0.15.2", default-features = false, features = ["mlkem", "aes"] }
 zeroize = { version = "1", default-features = false }
+ml-dsa = { version = "0.1.2", optional = true, default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
@@ -30,3 +31,4 @@ default = ["std"]
 std = ["alloc", "hpke/getrandom"]
 alloc = ["hpke/alloc"]
 wasm = ["alloc"]
+sig = ["alloc", "dep:ml-dsa"]

@@ -55,7 +55,14 @@ the mode is not encoded in the envelope. bind the mode in `info` or `aad` when
 an application mixes modes. opening with the wrong mode, key or id fails with
 `crypto`.
 
-auth mode is out of scope.
+auth mode is out of scope for ml-kem, which does not support authenticated
+encapsulation.
+
+## signatures
+
+the optional `sig` feature exposes ml-dsa-65 (fips 204): `SigKeyPair`,
+`sign` and `verify`. it is off by default and independent of the envelope.
+use it to authenticate senders outside the envelope.
 
 ## no alloc
 

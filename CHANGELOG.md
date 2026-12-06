@@ -1,5 +1,11 @@
 # changelog
 
+## 0.5.0
+
+- add optional `sig` feature with ml-dsa-65 (fips 204) sign and verify.
+- add `bad signature` error.
+- note that hpke auth mode does not apply to ml-kem.
+
 ## 0.4.0
 
 - add psk mode: `Psk`, `seal_psk`, `seal_psk_with_rng`, `open_psk`.
