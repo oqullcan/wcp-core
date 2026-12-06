@@ -1,5 +1,10 @@
 # changelog
 
+## 0.3.4
+
+- pass `cargo deny check` and `cargo audit` locally.
+- document dependency update policy and the one known advisory.
+
 ## 0.3.3
 
 - add interop test: hpke-rs with the libcrux backend opens our envelopes.

@@ -1,6 +1,7 @@
 [licenses]
-# MPL-2.0 appears only in dev-dependencies (hpke-rs interop test).
-allow = ["MIT", "Apache-2.0", "MPL-2.0"]
+# BSD-3-Clause comes from x25519-dalek via hpke's mlkem feature (x-wing).
+# we never call x-wing; it is an upstream dependency, not a default path.
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]
 
 [advisories]
 yanked = "deny"

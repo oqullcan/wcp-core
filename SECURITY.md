@@ -21,6 +21,16 @@ in scope: default suite, envelope parsing, key encoding, hpke composition.
 out of scope: caller-provided context design, metadata hiding, replay handling,
 and vulnerabilities in upstream dependencies before they are confirmed here.
 
+## dependency updates
+
+- dependencies stay at the latest compatible versions.
+- every hpke or ml-kem bump is reviewed against its changelog.
+- the full test suite, including upstream kat vectors and the hpke-rs interop
+  test, is rerun on every bump.
+- `cargo deny check` and `cargo audit` run in ci and before each release.
+- known advisory: `proc-macro-error2` is unmaintained (RUSTSEC-2026-0173), a
+  build-time transitive dependency with no fixed upgrade yet.
+
 ## design notes
 
 - no custom crypto; primitives come from hpke 0.15.2.

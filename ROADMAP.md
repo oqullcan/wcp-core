@@ -16,9 +16,9 @@
 - add no-alloc path using hpke `inout` apis for embedded callers — done
 - add inout interop with the alloc api — done
 - add fuzz targets for `open` and `Envelope::parse` — done
-- run `cargo deny` and `cargo audit` in ci — config done, local run pending
+- run `cargo deny` and `cargo audit` in ci — done
 - add msrv and stable toolchain matrix in ci — done
-- document dependency update policy and rerun kat on every hpke bump
+- document dependency update policy and rerun kat on every hpke bump — done
 - add interop test against another hpke implementation — done (hpke-rs/libcrux)
 - expand api tests with malformed enc lengths, oversized inputs, and export checks
 
