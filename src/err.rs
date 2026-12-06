@@ -1,0 +1,38 @@
+use core::fmt;
+
+/// library error.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Error {
+    /// unsupported wire version.
+    BadVersion,
+    /// unsupported suite.
+    BadSuite,
+    /// wrong byte length.
+    BadLength,
+    /// invalid key bytes.
+    BadKey,
+    /// crypto operation failed.
+    Crypto,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            Self::BadVersion => "bad version",
+            Self::BadSuite => "bad suite",
+            Self::BadLength => "bad length",
+            Self::BadKey => "bad key",
+            Self::Crypto => "crypto error",
+        };
+        f.write_str(s)
+    }
+}
+
+impl From<hpke::HpkeError> for Error {
+    fn from(_: hpke::HpkeError) -> Self {
+        Self::Crypto
+    }
+}
+
+#[cfg(feature = "std")]
+impl std::error::Error for Error {}

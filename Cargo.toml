@@ -1,0 +1,26 @@
+[package]
+name = "wcp-core"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.87"
+license = "MIT OR Apache-2.0"
+description = "post-quantum sealed envelopes for rust"
+keywords = ["cryptography", "post-quantum", "kem", "hpke", "encryption"]
+categories = ["cryptography", "no-std"]
+documentation = "https://docs.rs/wcp-core"
+readme = "README.md"
+exclude = [".github/"]
+
+[dependencies]
+hpke = { version = "0.15.2", default-features = false, features = ["mlkem", "aes"] }
+zeroize = { version = "1", default-features = false }
+
+[dev-dependencies]
+hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
+serde_json = "1"
+hex = "0.4"
+
+[features]
+default = ["std"]
+std = ["alloc", "hpke/getrandom"]
+alloc = ["hpke/alloc"]

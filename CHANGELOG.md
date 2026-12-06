@@ -1,0 +1,12 @@
+# changelog
+
+## 0.2.0
+
+- replace the template `add` api with a post-quantum sealed-envelope api.
+- default suite: ml-kem-768, shake128, aes-gcm-128.
+- add `KeyPair`, `PublicKey`, `PrivateKey`, `seal`, `open`, `export`, `info`.
+- add strict envelope parsing and typed errors.
+- add `SPEC.md`, `SECURITY.md`, upstream pq kat and a local envelope vector.
+- add doc examples for basic use and custom context.
+- no binary, no i/o, no global state.
+- no github remote; local commits only.

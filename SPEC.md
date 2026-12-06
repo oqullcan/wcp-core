@@ -1,0 +1,76 @@
+# envelope spec
+
+## version and suite
+
+- version: `0x01`
+- suite: `0x01` — ml-kem-768 / shake128 / aes-gcm-128
+
+other versions and suites are rejected.
+
+## bytes
+
+```text
+version | suite | enc | ct
+1       1       1088 n+16
+```
+
+`enc` is the hpke encapsulated key. `ct` is aead ciphertext plus a 16-byte tag.
+
+## key encoding
+
+- public key: 1184 bytes, ml-kem-768 encapsulation key.
+- private key: 64-byte seed, zeroized on drop.
+
+lengths are checked before parsing. malformed keys return `bad key`.
+
+## context and aad
+
+```text
+info = len(prefix as u16 big endian) | prefix | context
+aad  = version | suite | caller_aad
+```
+
+`info` binds the application and use case. `aad` binds the header, so tampering
+with version or suite breaks decryption.
+
+## operations
+
+- `seal`: hpke base mode setup, then `seal(pt, aad)`, then emit the envelope.
+- `open`: parse header, hpke base mode setup, then `open(ct, aad)`.
+- `export`: hpke exporter with caller context.
+
+base mode gives no sender authentication. psk or auth modes are out of scope.
+
+## errors
+
+`bad version`, `bad suite`, `bad length`, `bad key`, `crypto`.
+no panic on untrusted input.
+
+## threat model
+
+provides confidentiality, integrity and post-quantum kem resistance.
+does not hide metadata, does not provide anonymity, and does not authenticate
+the sender. traffic analysis and replay handling belong to the caller.
+
+## standards alignment
+
+- fips 203 — ml-kem-768
+- fips 204 — ml-dsa, not used in this release
+- rfc 9180 — hpke
+- draft-ietf-hpke-pq-04 — pure pq kem extension
+
+recent ai-assisted findings announced by anthropic and openai do not affect
+nist post-quantum standards. anthropic's lattice papers are asymptotic and not
+practical for ml-kem or ml-dsa parameters.
+
+references:
+- https://www.anthropic.com/news/joint-statement-cryptography
+- https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities
+- https://github.com/anthropics/formal-math/tree/main/lattices
+
+## vectors
+
+- `tests/data/pq.json`: upstream rust-hpke suite `0x41/0x01/0x01`.
+  verifies the ml-kem-768 and aes-gcm-128 composition.
+- `tests/data/env.txt`: local suite `0x01` vector with fixed ikm and rng.
+  verifies envelope framing for the default suite.
