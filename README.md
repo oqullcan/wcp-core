@@ -28,6 +28,7 @@ additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
 - `SECURITY.md` — reporting and support policy
 - `ROADMAP.md` — planned work
 - `CHANGELOG.md` — releases
+- [github](https://github.com/oqullcan/wcp-core) — source
 
 ## use
 

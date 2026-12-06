@@ -1,5 +1,10 @@
 # changelog
 
+## 0.6.1
+
+- add repository metadata pointing at the public github repo.
+- allow pushing to the user's own remote in AGENTS.md.
+
 ## 0.6.0
 
 - add non-default `hybrid` feature: x-wing (x25519 + ml-kem-768) suite `0x02`.

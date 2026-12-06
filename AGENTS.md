@@ -29,7 +29,8 @@ apis that any project can call.
 6. strict parsing, typed errors, no panic on untrusted input; constant-time from deps only.
 7. zeroize secrets; #![forbid(unsafe_code)].
 8. honest threat model: confidentiality + integrity + pq kem. no anonymity claim; metadata not hidden.
-9. git: local commits only. no remote, no push. crates.io publish is separate and stays.
+9. git: commit locally, then push to the user's own remote (origin). no force-push,
+   no history rewrite. crates.io publish is separate and stays.
 10. security.md: responsible disclosure.
 11. no app assumptions: no chat/session/user concepts, no i/o, no runtime, no global state.
     rng and buffers are caller-provided.

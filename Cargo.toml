@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -8,6 +8,7 @@ description = "post-quantum sealed envelopes for rust"
 keywords = ["cryptography", "post-quantum", "kem", "hpke", "encryption"]
 categories = ["cryptography", "no-std"]
 documentation = "https://docs.rs/wcp-core"
+repository = "https://github.com/oqullcan/wcp-core"
 readme = "README.md"
 exclude = [".github/", "fuzz/", "tools/"]
 
