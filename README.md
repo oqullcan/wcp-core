@@ -44,6 +44,11 @@ assert_eq!(plain, b"payload");
 keys can be derived from ikm with `KeyPair::from_ikm`, or rebuilt from a seed
 with `KeyPair::from_seed`. private seeds are zeroized on drop.
 
+## psk mode
+
+`seal_psk` and `open_psk` add a pre-shared key on top of the pq kem. the mode
+is not encoded in the envelope, so bind it in `info` when mixing modes.
+
 ## no alloc
 
 with `--no-default-features`, use `seal_inout` and `open_inout`. the caller

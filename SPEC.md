@@ -43,7 +43,19 @@ with version or suite breaks decryption.
 tag, so a tampered envelope or wrong key yields a different secret instead of
 an error. call `open` first when authenticity matters.
 
-base mode gives no sender authentication. psk or auth modes are out of scope.
+base mode gives no sender authentication.
+
+## psk mode
+
+`seal_psk` and `open_psk` use hpke psk mode with a caller-provided `Psk`
+(key and id). the key must carry at least 32 bytes of entropy. key and id must
+both be empty or both be non-empty.
+
+the mode is not encoded in the envelope. bind the mode in `info` or `aad` when
+an application mixes modes. opening with the wrong mode, key or id fails with
+`crypto`.
+
+auth mode is out of scope.
 
 ## no alloc
 

@@ -196,6 +196,69 @@ pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Ve
     Ok(ctx.open(env.ct, &full_aad(aad))?)
 }
 
+/// pre-shared key and its id.
+#[derive(Clone, Copy, Debug)]
+pub struct Psk<'a> {
+    /// secret key material, at least 32 bytes of entropy.
+    pub key: &'a [u8],
+    /// public key identifier, bound into the key schedule.
+    pub id: &'a [u8],
+}
+
+#[cfg(feature = "alloc")]
+fn psk_bundle<'a>(psk: &'a Psk<'a>) -> Result<hpke::PskBundle<'a>, Error> {
+    hpke::PskBundle::new(psk.key, psk.id).map_err(|_| Error::BadPsk)
+}
+
+/// seal with a pre-shared key and caller-provided randomness.
+#[cfg(feature = "alloc")]
+pub fn seal_psk_with_rng(
+    info: &[u8],
+    pk: &PublicKey,
+    psk: &Psk<'_>,
+    pt: &[u8],
+    aad: &[u8],
+    rng: &mut impl hpke::rand_core::CryptoRng,
+) -> Result<Vec<u8>, Error> {
+    let bundle = psk_bundle(psk)?;
+    let pk = pk.hpke()?;
+    let (enc, ctx) =
+        hpke::setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info, rng)?;
+    finish_sender(enc, ctx, pt, aad)
+}
+
+/// seal with a pre-shared key and system randomness.
+#[cfg(feature = "std")]
+pub fn seal_psk(
+    info: &[u8],
+    pk: &PublicKey,
+    psk: &Psk<'_>,
+    pt: &[u8],
+    aad: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let bundle = psk_bundle(psk)?;
+    let pk = pk.hpke()?;
+    let (enc, ctx) = hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info)?;
+    finish_sender(enc, ctx, pt, aad)
+}
+
+/// open a psk envelope.
+#[cfg(feature = "alloc")]
+pub fn open_psk(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    aad: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let bundle = psk_bundle(psk)?;
+    let env = Envelope::parse(bytes)?;
+    let sk = sk.hpke()?;
+    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Psk(bundle), &sk, &enc, info)?;
+    Ok(ctx.open(env.ct, &full_aad(aad))?)
+}
+
 /// export a secret from an envelope.
 pub fn export(
     info: &[u8],

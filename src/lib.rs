@@ -25,11 +25,11 @@ pub mod err;
 /// key types.
 pub mod key;
 
-#[cfg(feature = "std")]
-pub use env::seal;
-pub use env::{Envelope, export, open_inout, seal_inout, write_info};
+pub use env::{Envelope, Psk, export, open_inout, seal_inout, write_info};
 #[cfg(feature = "alloc")]
-pub use env::{info, open, seal_with_rng};
+pub use env::{info, open, open_psk, seal_psk_with_rng, seal_with_rng};
+#[cfg(feature = "std")]
+pub use env::{seal, seal_psk};
 pub use err::Error;
 pub use key::{KeyPair, PrivateKey, PublicKey};
 

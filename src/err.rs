@@ -11,6 +11,8 @@ pub enum Error {
     BadLength,
     /// invalid key bytes.
     BadKey,
+    /// psk and psk id must both be empty or both be non-empty.
+    BadPsk,
     /// crypto operation failed.
     Crypto,
 }
@@ -22,6 +24,7 @@ impl fmt::Display for Error {
             Self::BadSuite => "bad suite",
             Self::BadLength => "bad length",
             Self::BadKey => "bad key",
+            Self::BadPsk => "bad psk",
             Self::Crypto => "crypto error",
         };
         f.write_str(s)

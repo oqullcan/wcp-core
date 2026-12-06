@@ -1,5 +1,12 @@
 # changelog
 
+## 0.4.0
+
+- add psk mode: `Psk`, `seal_psk`, `seal_psk_with_rng`, `open_psk`.
+- add `bad psk` error.
+- document that the mode is not encoded in the envelope.
+- add psk tests: roundtrip, wrong key or id, mode mixing, bad bundle.
+
 ## 0.3.5
 
 - expand api tests: invalid enc, oversized inputs, long info prefix, export.
