@@ -1,9 +1,12 @@
 # changelog
 
-## unreleased
+## 0.3.0
 
 - add roadmap for portability, authentication, and stability phases.
 - verify `no_std + alloc` build on `wasm32-unknown-unknown`.
+- add `wasm` feature alias and document caller-provided rng.
+- add alloc-free `seal_inout`, `open_inout`, `write_info` apis.
+- add inout interop and buffer-error tests.
 - add msrv and wasm checks to ci.
 - add dependency audit config.
 - polish readme and docs.rs metadata.

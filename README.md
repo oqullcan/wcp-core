@@ -44,6 +44,14 @@ assert_eq!(plain, b"payload");
 keys can be derived from ikm with `KeyPair::from_ikm`, or rebuilt from a seed
 with `KeyPair::from_seed`. private seeds are zeroized on drop.
 
+## no alloc
+
+with `--no-default-features`, use `seal_inout` and `open_inout`. the caller
+provides the output buffer, an aad scratch buffer and an rng. `write_info`
+builds hpke info without allocating. see `examples/inout.rs`.
+
+wasm uses `--no-default-features --features wasm` and a caller-provided rng.
+
 ## wire format
 
 see `SPEC.md`.

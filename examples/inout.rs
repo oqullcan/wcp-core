@@ -1,0 +1,72 @@
+use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
+use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, open_inout, seal_inout, write_info};
+
+struct Fixed {
+    bytes: [u8; 32],
+    pos: usize,
+}
+
+impl TryRng for Fixed {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        let mut b = [0u8; 4];
+        self.try_fill_bytes(&mut b)?;
+        Ok(u32::from_le_bytes(b))
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        let mut b = [0u8; 8];
+        self.try_fill_bytes(&mut b)?;
+        Ok(u64::from_le_bytes(b))
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
+        for b in dest {
+            *b = self.bytes[self.pos % self.bytes.len()];
+            self.pos += 1;
+        }
+        Ok(())
+    }
+}
+
+impl TryCryptoRng for Fixed {}
+
+fn main() {
+    let keys = KeyPair::from_ikm(b"example seed");
+    let mut info_buf = [0u8; 32];
+    let ilen = write_info(&mut info_buf, b"app", b"record").unwrap();
+
+    const PT: &[u8] = b"payload";
+    let mut aad_buf = [0u8; 2];
+    let mut env_buf = [0u8; HEADER_LEN + ENC_LEN + PT.len() + TAG_LEN];
+    let mut rng = Fixed {
+        bytes: [0x42; 32],
+        pos: 0,
+    };
+
+    let n = seal_inout(
+        &info_buf[..ilen],
+        keys.public(),
+        PT,
+        b"",
+        &mut aad_buf,
+        &mut env_buf,
+        &mut rng,
+    )
+    .unwrap();
+
+    let mut out = [0u8; PT.len()];
+    let mut aad_buf2 = [0u8; 2];
+    let m = open_inout(
+        &info_buf[..ilen],
+        keys.private(),
+        &env_buf[..n],
+        b"",
+        &mut aad_buf2,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(&out[..m], PT);
+}

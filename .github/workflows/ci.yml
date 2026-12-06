@@ -19,7 +19,7 @@ jobs:
       - run: cargo clippy --all-features -- -D warnings
       - run: cargo test --all-features
       - run: cargo check --no-default-features
-      - run: cargo check --no-default-features --features alloc --target wasm32-unknown-unknown
+      - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'
 

@@ -27,9 +27,9 @@ pub mod key;
 
 #[cfg(feature = "std")]
 pub use env::seal;
-pub use env::{Envelope, info};
+pub use env::{Envelope, export, open_inout, seal_inout, write_info};
 #[cfg(feature = "alloc")]
-pub use env::{export, open, seal_with_rng};
+pub use env::{info, open, seal_with_rng};
 pub use err::Error;
 pub use key::{KeyPair, PrivateKey, PublicKey};
 
@@ -53,6 +53,9 @@ pub const TAG_LEN: usize = 16;
 
 /// header length in bytes.
 pub const HEADER_LEN: usize = 2;
+
+/// header bytes.
+pub const HEADER: [u8; HEADER_LEN] = [VERSION, SUITE];
 
 /// kem type.
 pub type Kem = hpke::kem::MlKem768;

@@ -41,6 +41,14 @@ with version or suite breaks decryption.
 
 base mode gives no sender authentication. psk or auth modes are out of scope.
 
+## no alloc
+
+`seal_inout` and `open_inout` perform the same operations with caller-provided
+buffers. `aad_buf` must be exactly `2 + len(aad)` bytes and receives the header
+prefix. `write_info` builds `info` into a caller-provided buffer. the wasm
+feature is an alias for `alloc`; randomness always comes from the caller when
+`getrandom` is disabled.
+
 ## errors
 
 `bad version`, `bad suite`, `bad length`, `bad key`, `crypto`.

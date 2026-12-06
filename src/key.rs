@@ -34,7 +34,6 @@ impl PublicKey {
         &self.0
     }
 
-    #[cfg(feature = "alloc")]
     pub(crate) fn hpke(&self) -> Result<<Kem as KemTrait>::PublicKey, Error> {
         <<Kem as KemTrait>::PublicKey as Deserializable>::from_bytes(&self.0)
             .map_err(|_| Error::BadKey)
@@ -59,7 +58,6 @@ impl PrivateKey {
         &self.0
     }
 
-    #[cfg(feature = "alloc")]
     pub(crate) fn hpke(&self) -> Result<<Kem as KemTrait>::PrivateKey, Error> {
         <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(&self.0)
             .map_err(|_| Error::BadKey)

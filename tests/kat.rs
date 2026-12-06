@@ -43,7 +43,7 @@ impl TryRng for Fixed {
 
 impl TryCryptoRng for Fixed {}
 
-fn field<'a>(data: &'a str, key: &str) -> Vec<u8> {
+fn field(data: &str, key: &str) -> Vec<u8> {
     let prefix = format!("{key}=");
     let line = data
         .lines()

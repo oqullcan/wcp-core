@@ -11,12 +11,13 @@
 
 ## 0.3.0 — portability
 
-- keep `no_std + alloc` working on `wasm32-unknown-unknown`
-- add an explicit `wasm` feature that documents caller-provided rng requirements
-- add no-alloc path using hpke `inout` apis for embedded callers
+- keep `no_std + alloc` working on `wasm32-unknown-unknown` — done
+- add an explicit `wasm` feature that documents caller-provided rng requirements — done
+- add no-alloc path using hpke `inout` apis for embedded callers — done
+- add inout interop with the alloc api — done
 - add fuzz targets for `open` and `Envelope::parse`
-- run `cargo deny` and `cargo audit` in ci
-- add msrv and stable toolchain matrix in ci
+- run `cargo deny` and `cargo audit` in ci — config done, local run pending
+- add msrv and stable toolchain matrix in ci — done
 - document dependency update policy and rerun kat on every hpke bump
 - add interop test against another hpke implementation
 - expand api tests with malformed enc lengths, oversized inputs, and export checks
