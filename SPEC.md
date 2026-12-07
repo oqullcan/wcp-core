@@ -32,9 +32,15 @@ checked.
 lengths are checked before parsing. malformed keys return `bad key`.
 
 only the seed is stored. `open` and `export` expand it into the full private
-key on every call and drop the expansion afterwards (hpke zeroizes it). this
-costs about 70 µs per call for suite 1 and avoids keeping expanded key
-material resident.
+key on every call and drop the expansion afterwards. this costs about 70 µs
+per call for suite 1 and avoids keeping expanded key material resident.
+
+upstream zeroization is verified in hpke 0.15.2:
+- ml-kem: `kem/mlkem.rs:47` implements `ZeroizeOnDrop`, backed by
+  `ml_kem::DecapsulationKey` (`ml-kem 0.3.4/src/decapsulation_key.rs:173`).
+- x-wing: the private key wraps `x_wing::DecapsulationKey`, whose `Drop`
+  zeroizes the seed (`x-wing 0.1.1/src/lib.rs:245`) and which implements
+  `ZeroizeOnDrop` (line 286); hpke enables its `zeroize` feature.
 `KeyPair::from_ikm` requires at least 32 bytes and returns `bad length`
 otherwise. use uniformly random ikm at least as long as the private seed:
 64 bytes for suite 1, 32 bytes for suite 2.
