@@ -1,5 +1,11 @@
 # changelog
 
+## 0.11.2
+
+- add psk and hybrid examples.
+- add property tests for envelope parsing, seal/open and tamper rejection.
+- ci: check the `thumbv7em-none-eabihf` and `i686` targets.
+
 ## 0.11.1
 
 - move the hpke-rs interop test to a separate workspace member so the root
