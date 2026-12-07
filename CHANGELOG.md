@@ -4,6 +4,8 @@
 
 - breaking: `KeyPair::from_ikm` (base and hybrid) returns `Result` and
   rejects ikm shorter than 32 bytes with `bad length`.
+- breaking: the internal hpke suite aliases (`Kem`, `Kdf`, `Aead`) are no
+  longer public; depend on `hpke` directly if you need them.
 - lower msrv to 1.89 after verifying `cargo check --all-features` and the
   test suite on 1.89.0 (interop test excluded, its dev-dependency needs a
   newer toolchain).

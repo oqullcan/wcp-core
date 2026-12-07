@@ -185,6 +185,3 @@ pub fn wcp_core::seal_inout_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[
 pub fn wcp_core::seal_psk(&[u8], &wcp_core::key::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::seal_psk_with_rng(&[u8], &wcp_core::key::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::seal_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
-pub type wcp_core::Aead = hpke::aead::aes_gcm::AesGcm128
-pub type wcp_core::Kdf = hpke::kdf::KdfShake128
-pub type wcp_core::Kem = hpke::kem::mlkem::mlkem768::MlKem768

@@ -73,11 +73,7 @@ pub const HEADER_LEN: usize = 2;
 /// header bytes.
 pub const HEADER: [u8; HEADER_LEN] = [VERSION, SUITE];
 
-/// kem type.
-pub type Kem = hpke::kem::MlKem768;
-
-/// kdf type.
-pub type Kdf = hpke::kdf::KdfShake128;
-
-/// aead type.
-pub type Aead = hpke::aead::AesGcm128;
+// internal hpke suite types, not part of the public api
+pub(crate) type Kem = hpke::kem::MlKem768;
+pub(crate) type Kdf = hpke::kdf::KdfShake128;
+pub(crate) type Aead = hpke::aead::AesGcm128;
