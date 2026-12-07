@@ -1,3 +1,5 @@
+#![cfg(feature = "std")]
+
 use wcp_core::{Error, KeyPair, Psk, info, open, open_psk, seal, seal_psk};
 
 const KEY: [u8; 32] = [9; 32];
@@ -6,10 +8,7 @@ const KEY: [u8; 32] = [9; 32];
 fn psk_roundtrip() {
     let kp = KeyPair::generate();
     let inf = info(b"app", b"psk").unwrap();
-    let psk = Psk {
-        key: &KEY,
-        id: b"device-1",
-    };
+    let psk = Psk::new(&KEY, b"device-1").unwrap();
 
     let env = seal_psk(&inf, kp.public(), &psk, b"secret", b"aad").unwrap();
     assert_eq!(
@@ -22,25 +21,16 @@ fn psk_roundtrip() {
 fn wrong_psk_or_id_fails() {
     let kp = KeyPair::generate();
     let inf = info(b"app", b"psk").unwrap();
-    let psk = Psk {
-        key: &KEY,
-        id: b"device-1",
-    };
+    let psk = Psk::new(&KEY, b"device-1").unwrap();
     let env = seal_psk(&inf, kp.public(), &psk, b"secret", b"").unwrap();
 
-    let wrong_key = Psk {
-        key: &[8; 32],
-        id: b"device-1",
-    };
+    let wrong_key = Psk::new(&[8; 32], b"device-1").unwrap();
     assert_eq!(
         open_psk(&inf, kp.private(), &wrong_key, &env, b""),
         Err(Error::Crypto)
     );
 
-    let wrong_id = Psk {
-        key: &KEY,
-        id: b"device-2",
-    };
+    let wrong_id = Psk::new(&KEY, b"device-2").unwrap();
     assert_eq!(
         open_psk(&inf, kp.private(), &wrong_id, &env, b""),
         Err(Error::Crypto)
@@ -51,10 +41,7 @@ fn wrong_psk_or_id_fails() {
 fn modes_do_not_mix() {
     let kp = KeyPair::generate();
     let inf = info(b"app", b"psk").unwrap();
-    let psk = Psk {
-        key: &KEY,
-        id: b"device-1",
-    };
+    let psk = Psk::new(&KEY, b"device-1").unwrap();
 
     let psk_env = seal_psk(&inf, kp.public(), &psk, b"secret", b"").unwrap();
     assert_eq!(open(&inf, kp.private(), &psk_env, b""), Err(Error::Crypto));
@@ -68,11 +55,5 @@ fn modes_do_not_mix() {
 
 #[test]
 fn bad_bundle() {
-    let kp = KeyPair::generate();
-    let inf = info(b"app", b"psk").unwrap();
-    let psk = Psk { key: &KEY, id: b"" };
-    assert_eq!(
-        seal_psk(&inf, kp.public(), &psk, b"secret", b""),
-        Err(Error::BadPsk)
-    );
+    assert!(matches!(Psk::new(&KEY, b""), Err(Error::BadPsk)));
 }

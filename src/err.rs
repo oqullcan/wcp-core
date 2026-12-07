@@ -1,6 +1,7 @@
 use core::fmt;
 
 /// library error.
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Error {
     /// unsupported wire version.
@@ -40,5 +41,4 @@ impl From<hpke::HpkeError> for Error {
     }
 }
 
-#[cfg(feature = "std")]
-impl std::error::Error for Error {}
+impl core::error::Error for Error {}

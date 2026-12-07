@@ -1,0 +1,216 @@
+use std::hint::black_box;
+
+use criterion::{Criterion, criterion_group, criterion_main};
+use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
+use wcp_core::{
+    ENC_LEN, Envelope, HEADER_LEN, KeyPair, TAG_LEN, export, info, open, open_inout, seal_inout,
+    seal_with_rng,
+};
+
+// deterministic rng for repeatable benchmarks.
+struct Fixed {
+    bytes: [u8; 32],
+    pos: usize,
+}
+
+impl Fixed {
+    fn new() -> Self {
+        Self {
+            bytes: [0x42; 32],
+            pos: 0,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.pos = 0;
+    }
+}
+
+impl TryRng for Fixed {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        let mut b = [0u8; 4];
+        self.try_fill_bytes(&mut b)?;
+        Ok(u32::from_le_bytes(b))
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        let mut b = [0u8; 8];
+        self.try_fill_bytes(&mut b)?;
+        Ok(u64::from_le_bytes(b))
+    }
+
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
+        for b in dest {
+            *b = self.bytes[self.pos % self.bytes.len()];
+            self.pos += 1;
+        }
+        Ok(())
+    }
+}
+
+impl TryCryptoRng for Fixed {}
+
+const IKM: &[u8] = b"bench ikm";
+const PAYLOAD: &[u8] = b"the quick brown fox jumps over the lazy dog";
+const AAD: &[u8] = b"bench aad";
+const EXPORT_CTX: &[u8] = b"bench export";
+
+fn suite(c: &mut Criterion) {
+    let mut group = c.benchmark_group("default");
+
+    let keys = KeyPair::from_ikm(IKM);
+    let info = info(b"bench", b"context").unwrap();
+    let mut rng = Fixed::new();
+
+    group.bench_function("keypair_from_ikm", |b| {
+        b.iter(|| KeyPair::from_ikm(black_box(IKM)))
+    });
+
+    group.bench_function("seal_with_rng", |b| {
+        b.iter(|| {
+            rng.reset();
+            seal_with_rng(
+                black_box(&info),
+                black_box(keys.public()),
+                black_box(PAYLOAD),
+                black_box(AAD),
+                &mut rng,
+            )
+            .unwrap()
+        })
+    });
+
+    rng.reset();
+    let sealed = seal_with_rng(&info, keys.public(), PAYLOAD, AAD, &mut rng).unwrap();
+
+    group.bench_function("open", |b| {
+        b.iter(|| {
+            open(
+                black_box(&info),
+                keys.private(),
+                black_box(&sealed),
+                black_box(AAD),
+            )
+            .unwrap()
+        })
+    });
+
+    let mut exported = [0u8; 32];
+    group.bench_function("export", |b| {
+        b.iter(|| {
+            export(
+                black_box(&info),
+                keys.private(),
+                black_box(&sealed),
+                black_box(EXPORT_CTX),
+                &mut exported,
+            )
+            .unwrap()
+        })
+    });
+
+    group.bench_function("parse", |b| {
+        b.iter(|| Envelope::parse(black_box(&sealed)).unwrap())
+    });
+
+    let mut aad_buf = [0u8; HEADER_LEN + AAD.len()];
+    let mut env_buf = [0u8; HEADER_LEN + ENC_LEN + PAYLOAD.len() + TAG_LEN];
+    group.bench_function("seal_inout", |b| {
+        b.iter(|| {
+            rng.reset();
+            seal_inout(
+                black_box(&info),
+                keys.public(),
+                black_box(PAYLOAD),
+                black_box(AAD),
+                &mut aad_buf,
+                &mut env_buf,
+                &mut rng,
+            )
+            .unwrap()
+        })
+    });
+
+    // make sure the buffer holds a valid envelope even when run in isolation.
+    rng.reset();
+    seal_inout(
+        &info,
+        keys.public(),
+        PAYLOAD,
+        AAD,
+        &mut aad_buf,
+        &mut env_buf,
+        &mut rng,
+    )
+    .unwrap();
+
+    let mut aad_buf2 = [0u8; HEADER_LEN + AAD.len()];
+    let mut pt_buf = [0u8; PAYLOAD.len()];
+    group.bench_function("open_inout", |b| {
+        b.iter(|| {
+            open_inout(
+                black_box(&info),
+                keys.private(),
+                black_box(&env_buf),
+                black_box(AAD),
+                &mut aad_buf2,
+                &mut pt_buf,
+            )
+            .unwrap()
+        })
+    });
+
+    group.finish();
+}
+
+#[cfg(feature = "hybrid")]
+fn hybrid(c: &mut Criterion) {
+    use wcp_core::hybrid;
+
+    let mut group = c.benchmark_group("hybrid");
+    let keys = hybrid::KeyPair::from_ikm(IKM);
+    let info = info(b"bench", b"context").unwrap();
+    let mut rng = Fixed::new();
+
+    group.bench_function("keypair_from_ikm", |b| {
+        b.iter(|| hybrid::KeyPair::from_ikm(black_box(IKM)))
+    });
+
+    group.bench_function("seal_with_rng", |b| {
+        b.iter(|| {
+            rng.reset();
+            hybrid::seal_with_rng(
+                black_box(&info),
+                black_box(keys.public()),
+                black_box(PAYLOAD),
+                black_box(AAD),
+                &mut rng,
+            )
+            .unwrap()
+        })
+    });
+
+    rng.reset();
+    let sealed = hybrid::seal_with_rng(&info, keys.public(), PAYLOAD, AAD, &mut rng).unwrap();
+    group.bench_function("open", |b| {
+        b.iter(|| {
+            hybrid::open(
+                black_box(&info),
+                keys.private(),
+                black_box(&sealed),
+                black_box(AAD),
+            )
+            .unwrap()
+        })
+    });
+
+    group.finish();
+}
+
+#[cfg(feature = "hybrid")]
+criterion_group!(benches, suite, hybrid);
+#[cfg(not(feature = "hybrid"))]
+criterion_group!(benches, suite);
+criterion_main!(benches);

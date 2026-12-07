@@ -74,9 +74,18 @@ pub struct KeyPair {
 
 impl KeyPair {
     /// generate a key pair from system randomness.
+    ///
+    /// # Panics
+    /// Panics if the system rng fails.
     #[cfg(feature = "std")]
     pub fn generate() -> Self {
         let (sk, pk) = <Kem as KemTrait>::gen_keypair();
+        Self::from_hpke(sk, pk)
+    }
+
+    /// generate a key pair from caller-provided randomness.
+    pub fn generate_with_rng(rng: &mut impl hpke::rand_core::CryptoRng) -> Self {
+        let (sk, pk) = <Kem as KemTrait>::gen_keypair_with_rng(rng);
         Self::from_hpke(sk, pk)
     }
 

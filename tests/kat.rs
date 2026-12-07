@@ -1,3 +1,5 @@
+#![cfg(feature = "alloc")]
+
 use hpke::{
     Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable,
     aead::AesGcm128,

@@ -37,15 +37,18 @@
 ## 1.0.0 — stability
 
 - freeze public api and commit to semver
-- decide msrv policy and document it
+- decide msrv policy and document it — done
 - complete independent review or audit of the envelope layer
 - publish crate metadata and docs.rs build
-- add release checklist and yank policy
-- keep github out of the workflow; local commits and crates.io only
+- add release checklist and yank policy — done
+- add api guardrails (semver-checks, public-api baseline, Send + Sync asserts)
+- rename `info`/`write_info` and `PrivateKey::as_bytes` before freezing
+- add `#[cfg_attr(docsrs, doc(cfg(...)))]` feature annotations
+- keep github in the workflow: push to origin, never force-push
 
 ## later
 
 - optional libcrux backend behind a feature flag
-- constant-time and allocation benchmarks
+- constant-time and allocation benchmarks (criterion benchmarks added in 0.6.2)
 - formal checks for the envelope parser
 - hardware-backed key storage integration examples

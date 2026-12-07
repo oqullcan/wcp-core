@@ -1,0 +1,38 @@
+name: feature request
+description: propose a change to wcp-core
+title: "[feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: problem
+      description: what is missing or difficult today, and who it affects
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: proposed API or behavior
+      description: the interface or semantics you would like. sketches are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: alternatives
+      description: other approaches, workarounds, or prior art
+    validations:
+      required: false
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: scope
+      description: where the change would land
+      options:
+        - label: default suite
+        - label: hybrid
+        - label: psk
+        - label: sig
+        - label: docs
+        - label: tooling

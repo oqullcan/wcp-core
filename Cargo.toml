@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -18,14 +18,27 @@ all-features = true
 [dependencies]
 hpke = { version = "0.15.2", default-features = false, features = ["mlkem", "aes"] }
 zeroize = { version = "1", default-features = false }
-ml-dsa = { version = "0.1.2", optional = true, default-features = false, features = ["alloc"] }
+ml-dsa = { version = "0.1.2", optional = true, default-features = false, features = ["alloc", "zeroize"] }
+
+[[bench]]
+name = "envelope"
+harness = false
 
 [dev-dependencies]
+criterion = "0.8.2"
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
 hpke-rs = { version = "0.8.1", features = ["libcrux-no-sys-rng", "draft-ietf-hpke-pq"] }
 hpke-rs-libcrux = { version = "0.8.1", features = ["draft-ietf-hpke-pq"] }
 serde_json = "1"
 hex = "0.4"
+
+[[example]]
+name = "basic"
+required-features = ["std"]
+
+[[example]]
+name = "context"
+required-features = ["std"]
 
 [features]
 default = ["std"]

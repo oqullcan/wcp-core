@@ -1,3 +1,4 @@
+#![cfg(feature = "std")]
 #![cfg(feature = "hybrid")]
 
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
@@ -65,17 +66,14 @@ fn suites_do_not_mix() {
         wcp_core::open_psk(
             &inf,
             kp.private(),
-            &wcp_core::Psk {
-                key: &[1; 32],
-                id: b"id"
-            },
+            &wcp_core::Psk::new(&[1; 32], b"id").unwrap(),
             &henv,
             b""
         ),
         Err(Error::BadSuite)
     );
     assert_eq!(
-        wcp_core::export(&inf, kp.private(), &henv, b"", b"ctx", &mut [0; 32]),
+        wcp_core::export(&inf, kp.private(), &henv, b"ctx", &mut [0; 32]),
         Err(Error::BadSuite)
     );
 

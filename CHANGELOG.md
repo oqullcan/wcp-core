@@ -1,5 +1,30 @@
 # changelog
 
+## 0.7.0
+
+breaking api cleanup ahead of 1.0:
+
+- `Envelope` fields are private; use `version()`, `suite()`, `enc()`, `ct()`.
+- `Psk` fields are private; use `Psk::new(key, id)`, `key()`, `id()`. its
+  `Debug` output redacts the key.
+- `export` no longer takes an unused `aad` argument.
+- `Error` is `#[non_exhaustive]` and implements `core::error::Error` without
+  `std`.
+- re-export `rand_core` so callers do not need a direct `hpke` dependency.
+- add `KeyPair::generate_with_rng` (base and hybrid); document the panic in
+  `generate`.
+- enable `ml-dsa` zeroize for the `sig` feature.
+- gate tests and the crate doctest so `cargo test --no-default-features`
+  passes, and add a no-alloc test.
+- gate `extern crate alloc`.
+
+## 0.6.2
+
+- add criterion benchmarks for the default and hybrid suites.
+- add `CONTRIBUTING.md` and `RELEASE.md` (versioning, checklist, yank, msrv).
+- add github issue forms, a pull request template and dependabot config.
+- document the msrv policy in `SECURITY.md`.
+
 ## 0.6.1
 
 - add repository metadata pointing at the public github repo.

@@ -5,14 +5,18 @@
 //! post-quantum sealed envelopes for rust.
 //!
 //! ```
+//! # #[cfg(feature = "std")]
+//! # {
 //! use wcp_core::{KeyPair, info, open, seal};
 //!
 //! let keys = KeyPair::generate();
 //! let ctx = info(b"app", b"record-1").unwrap();
 //! let env = seal(&ctx, keys.public(), b"payload", b"aad").unwrap();
 //! assert_eq!(open(&ctx, keys.private(), &env, b"aad").unwrap(), b"payload");
+//! # }
 //! ```
 
+#[cfg(feature = "alloc")]
 extern crate alloc;
 
 #[cfg(feature = "std")]
@@ -37,6 +41,7 @@ pub use env::{info, open, open_psk, seal_psk_with_rng, seal_with_rng};
 #[cfg(feature = "std")]
 pub use env::{seal, seal_psk};
 pub use err::Error;
+pub use hpke::rand_core;
 pub use key::{KeyPair, PrivateKey, PublicKey};
 
 /// wire version.

@@ -5,10 +5,10 @@ use wcp_core::{Envelope, write_info};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(env) = Envelope::parse(data) {
-        let _ = env.version;
-        let _ = env.suite;
-        let _ = env.enc.len();
-        let _ = env.ct.len();
+        let _ = env.version();
+        let _ = env.suite();
+        let _ = env.enc().len();
+        let _ = env.ct().len();
     }
 
     let mut buf = [0u8; 64];

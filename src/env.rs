@@ -9,19 +9,35 @@ use crate::{
 use alloc::vec::Vec;
 
 /// sealed envelope view.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Envelope<'a> {
-    /// wire version.
-    pub version: u8,
-    /// suite id.
-    pub suite: u8,
-    /// encapsulated key.
-    pub enc: &'a [u8],
-    /// ciphertext.
-    pub ct: &'a [u8],
+    version: u8,
+    suite: u8,
+    enc: &'a [u8],
+    ct: &'a [u8],
 }
 
 impl<'a> Envelope<'a> {
+    /// wire version.
+    pub fn version(&self) -> u8 {
+        self.version
+    }
+
+    /// suite id.
+    pub fn suite(&self) -> u8 {
+        self.suite
+    }
+
+    /// encapsulated key.
+    pub fn enc(&self) -> &'a [u8] {
+        self.enc
+    }
+
+    /// ciphertext, including the aead tag.
+    pub fn ct(&self) -> &'a [u8] {
+        self.ct
+    }
+
     /// parse an envelope.
     pub fn parse(bytes: &'a [u8]) -> Result<Self, Error> {
         if bytes.len() < HEADER_LEN + TAG_LEN {
@@ -157,17 +173,17 @@ pub fn open_inout(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     let env = Envelope::parse(bytes)?;
-    if env.suite != SUITE {
+    if env.suite() != SUITE {
         return Err(Error::BadSuite);
     }
-    if env.ct.len() < TAG_LEN || out.len() < env.ct.len() - TAG_LEN {
+    if env.ct().len() < TAG_LEN || out.len() < env.ct().len() - TAG_LEN {
         return Err(Error::BadLength);
     }
     let full = fill_aad(aad_buf, SUITE, aad)?;
-    let (body, tag_bytes) = env.ct.split_at(env.ct.len() - TAG_LEN);
+    let (body, tag_bytes) = env.ct().split_at(env.ct().len() - TAG_LEN);
     let tag = <hpke::aead::AeadTag<Aead> as Deserializable>::from_bytes(tag_bytes)?;
     let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Base, &sk, &enc, info)?;
     let buffer =
         hpke::inout::InOutBuf::new(body, &mut out[..body.len()]).map_err(|_| Error::BadLength)?;
@@ -211,12 +227,12 @@ pub(crate) fn open_base<K: KemTrait>(
     env: &Envelope<'_>,
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if env.suite != suite {
+    if env.suite() != suite {
         return Err(Error::BadSuite);
     }
-    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
-    Ok(ctx.open(env.ct, &full_aad(suite, aad))?)
+    Ok(ctx.open(env.ct(), &full_aad(suite, aad))?)
 }
 
 pub(crate) fn export_base<K: KemTrait>(
@@ -227,10 +243,10 @@ pub(crate) fn export_base<K: KemTrait>(
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {
-    if env.suite != suite {
+    if env.suite() != suite {
         return Err(Error::BadSuite);
     }
-    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     Ok(recv.export(ctx, out)?)
 }
@@ -261,12 +277,40 @@ pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Ve
 }
 
 /// pre-shared key and its id.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct Psk<'a> {
-    /// secret key material, at least 32 bytes of entropy.
-    pub key: &'a [u8],
-    /// public key identifier, bound into the key schedule.
-    pub id: &'a [u8],
+    key: &'a [u8],
+    id: &'a [u8],
+}
+
+impl<'a> Psk<'a> {
+    /// build a psk bundle.
+    ///
+    /// key and id must both be empty or both be non-empty. the key should
+    /// carry at least 32 bytes of entropy.
+    pub fn new(key: &'a [u8], id: &'a [u8]) -> Result<Self, Error> {
+        hpke::PskBundle::new(key, id).map_err(|_| Error::BadPsk)?;
+        Ok(Self { key, id })
+    }
+
+    /// secret key material.
+    pub fn key(&self) -> &'a [u8] {
+        self.key
+    }
+
+    /// psk identifier, bound into the key schedule.
+    pub fn id(&self) -> &'a [u8] {
+        self.id
+    }
+}
+
+impl core::fmt::Debug for Psk<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Psk")
+            .field("id", &self.id)
+            .field("key", &"<redacted>")
+            .finish()
+    }
 }
 
 #[cfg(feature = "alloc")]
@@ -319,24 +363,24 @@ pub fn open_psk(
 ) -> Result<Vec<u8>, Error> {
     let bundle = psk_bundle(psk)?;
     let env = Envelope::parse(bytes)?;
-    if env.suite != SUITE {
+    if env.suite() != SUITE {
         return Err(Error::BadSuite);
     }
     let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc)?;
+    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Psk(bundle), &sk, &enc, info)?;
-    Ok(ctx.open(env.ct, &full_aad(SUITE, aad))?)
+    Ok(ctx.open(env.ct(), &full_aad(SUITE, aad))?)
 }
 
 /// export a secret from an envelope.
 ///
-/// `aad` is accepted for symmetry but not used: the hpke exporter does not
-/// authenticate the ciphertext. call `open` first when authenticity matters.
+/// the hpke exporter does not authenticate the ciphertext, so this ignores
+/// `aad` and accepts tampered envelopes. call `open` first when authenticity
+/// matters.
 pub fn export(
     info: &[u8],
     sk: &PrivateKey,
     bytes: &[u8],
-    _aad: &[u8],
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {

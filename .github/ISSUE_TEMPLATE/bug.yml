@@ -1,0 +1,70 @@
+name: bug report
+description: report a defect in wcp-core
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        security issues must not be filed here. see SECURITY.md and report
+        vulnerabilities privately.
+  - type: input
+    id: summary
+    attributes:
+      label: summary
+      description: one line describing the problem
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: wcp-core version
+      description: the crates.io version, or the output of `cargo tree -i wcp-core`
+      placeholder: "0.6.1"
+    validations:
+      required: true
+  - type: input
+    id: rust-version
+    attributes:
+      label: rust version
+      description: output of `rustc --version`
+      placeholder: "rustc 1.100.0"
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: target and features
+      description: target triple and enabled cargo features
+      placeholder: "x86_64-unknown-linux-gnu, --features hybrid"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: steps to reproduce
+      description: a minimal reproducer is best. include input bytes when relevant.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: expected vs actual
+      description: what you expected to happen, and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: backtrace or logs
+      description: optional. panic messages, backtraces or relevant log output.
+      render: shell
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        for vulnerabilities, do not continue here. read SECURITY.md.

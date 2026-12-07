@@ -1,3 +1,5 @@
+#![cfg(feature = "std")]
+
 use wcp_core::{
     ENC_LEN, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export, info, open,
     seal, write_info,
@@ -146,17 +148,17 @@ fn export_is_deterministic() {
 
     let mut a = [0u8; 32];
     let mut b = [0u8; 32];
-    export(&inf, kp.private(), &env, b"", b"ctx", &mut a).unwrap();
-    export(&inf, kp.private(), &env, b"ignored", b"ctx", &mut b).unwrap();
+    export(&inf, kp.private(), &env, b"ctx", &mut a).unwrap();
+    export(&inf, kp.private(), &env, b"ctx", &mut b).unwrap();
     assert_eq!(a, b);
 
     let mut c = [0u8; 32];
-    export(&inf, kp.private(), &env, b"", b"other", &mut c).unwrap();
+    export(&inf, kp.private(), &env, b"other", &mut c).unwrap();
     assert_ne!(a, c);
 
     // export does not authenticate the ciphertext, so a wrong key succeeds
     // with a different secret instead of returning an error.
     let other = KeyPair::from_ikm(&[4; 32]);
-    export(&inf, other.private(), &env, b"", b"ctx", &mut c).unwrap();
+    export(&inf, other.private(), &env, b"ctx", &mut c).unwrap();
     assert_ne!(a, c);
 }

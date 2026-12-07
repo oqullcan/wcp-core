@@ -1,0 +1,57 @@
+# contributing
+
+wcp-core is an embeddable post-quantum sealed-envelope library for rust: pure
+byte-slice apis, no runtime, no i/o, no global state.
+
+## build and test
+
+```sh
+cargo test --all-features
+cargo test --features hybrid
+cargo fmt --check
+cargo clippy --all-features --all-targets -- -D warnings
+cargo check --no-default-features
+cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
+```
+
+`--all-features` covers `std`, `sig`, `hybrid` and `wasm`. run the dedicated
+`hybrid` command as well when touching suite `0x02`.
+
+## msrv
+
+the minimum supported rust version is 1.100, edition 2024. do not raise it in a
+pull request without a matching changelog entry.
+
+## crypto rules
+
+- no custom crypto. primitives come from hpke 0.15.2 only.
+- post-quantum defaults: ml-kem-768, shake128, aes-gcm-128.
+- no classical asymmetric defaults or fallbacks. hybrid and signature helpers
+  stay behind non-default features.
+- aead only. no raw block modes, no md5, sha1, des or rc4.
+- no unsafe code, no panic on untrusted input, secrets zeroized on drop.
+
+## dependencies
+
+- stay at the latest compatible versions.
+- every hpke or ml-kem bump is reviewed against its changelog, then the full
+  suite and kat vectors are rerun.
+- keep `cargo deny check` and `cargo audit` clean.
+
+## security reports
+
+do not open public issues for vulnerabilities. see `SECURITY.md` for the private
+reporting process.
+
+## pull requests
+
+- keep changes small and reversible.
+- add tests for every behavior change.
+- update `SPEC.md`, the kat vectors and `CHANGELOG.md` together when the wire
+  format changes.
+- run the checks above before opening the request.
+
+## license
+
+licensed under MIT OR Apache-2.0. by contributing you agree that your changes
+are dual-licensed under the same terms.

@@ -1,3 +1,5 @@
+#![cfg(feature = "std")]
+
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
 use wcp_core::{
     ENC_LEN, Error, HEADER_LEN, KeyPair, TAG_LEN, open, open_inout, seal, seal_inout, write_info,

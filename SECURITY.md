@@ -2,8 +2,8 @@
 
 ## supported versions
 
-- `0.2.x` — supported
-- `0.1.x` — unsupported, empty template release
+- the latest `0.x` minor line is supported (currently `0.7.x`)
+- older lines and `0.1.x` are unsupported
 
 ## reporting
 
@@ -20,6 +20,12 @@ time to upgrade.
 in scope: default suite, envelope parsing, key encoding, hpke composition.
 out of scope: caller-provided context design, metadata hiding, replay handling,
 and vulnerabilities in upstream dependencies before they are confirmed here.
+
+## msrv policy
+
+the minimum supported rust version is 1.100 (edition 2024). an msrv bump is a
+minor release and is noted in the changelog. patch releases keep the current
+msrv.
 
 ## dependency updates
 
