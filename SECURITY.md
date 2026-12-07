@@ -2,7 +2,7 @@
 
 ## supported versions
 
-- the latest `0.x` minor line is supported (currently `0.7.x`)
+- the latest `0.x` minor line is supported
 - older lines and `0.1.x` are unsupported
 
 ## reporting
