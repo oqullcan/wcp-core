@@ -1,9 +1,16 @@
 # changelog
 
-## unreleased
+## 0.11.3
 
 - fix the `context` and `inout` examples, which used ikm shorter than 32
-  bytes and panicked since 0.10.0. ci now runs every example.
+  bytes and panicked since 0.10.0.
+- ci: run every example on stable, so examples cannot break silently.
+- add property tests for the hybrid suite (parse, roundtrip, tamper) and for
+  psk mode (roundtrip, wrong key).
+- link the readme docs section and the remaining file references.
+- pin github actions to commit shas and give install-action explicit tools.
+- cite the upstream zeroize behavior for ml-kem and x-wing in the spec.
+- document `cargo test --workspace` for the interop member.
 
 ## 0.11.2
 
