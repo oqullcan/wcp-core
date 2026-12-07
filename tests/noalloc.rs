@@ -3,7 +3,7 @@
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
 use wcp_core::{
     ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, TAG_LEN, export,
-    open_inout, seal_inout, write_info,
+    info_into, open_inout, seal_inout_with_rng,
 };
 
 struct Fixed {
@@ -41,7 +41,7 @@ impl TryCryptoRng for Fixed {}
 fn no_alloc_roundtrip() {
     let kp = KeyPair::from_ikm(&[0x31; 32]);
     let mut info_buf = [0u8; 32];
-    let ilen = write_info(&mut info_buf, b"app", b"ctx").unwrap();
+    let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let inf = &info_buf[..ilen];
 
     let pt = b"payload";
@@ -52,7 +52,8 @@ fn no_alloc_roundtrip() {
         pos: 0,
     };
 
-    let n = seal_inout(inf, kp.public(), pt, b"", &mut aad_buf, &mut env, &mut rng).unwrap();
+    let n =
+        seal_inout_with_rng(inf, kp.public(), pt, b"", &mut aad_buf, &mut env, &mut rng).unwrap();
 
     let parsed = Envelope::parse(&env[..n]).unwrap();
     assert_eq!(parsed.enc().len(), ENC_LEN);

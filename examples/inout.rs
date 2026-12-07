@@ -1,5 +1,5 @@
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
-use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, open_inout, seal_inout, write_info};
+use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, info_into, open_inout, seal_inout_with_rng};
 
 struct Fixed {
     bytes: [u8; 32],
@@ -35,7 +35,7 @@ impl TryCryptoRng for Fixed {}
 fn main() {
     let keys = KeyPair::from_ikm(b"example seed");
     let mut info_buf = [0u8; 32];
-    let ilen = write_info(&mut info_buf, b"app", b"record").unwrap();
+    let ilen = info_into(&mut info_buf, b"app", b"record").unwrap();
 
     const PT: &[u8] = b"payload";
     let mut aad_buf = [0u8; 2];
@@ -45,7 +45,7 @@ fn main() {
         pos: 0,
     };
 
-    let n = seal_inout(
+    let n = seal_inout_with_rng(
         &info_buf[..ilen],
         keys.public(),
         PT,

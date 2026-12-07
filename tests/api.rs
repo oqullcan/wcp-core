@@ -1,8 +1,8 @@
 #![cfg(feature = "std")]
 
 use wcp_core::{
-    ENC_LEN, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export, info, open,
-    seal, write_info,
+    ENC_LEN, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export, info,
+    info_into, open, seal,
 };
 
 #[test]
@@ -79,7 +79,7 @@ fn deterministic_keys() {
     let a = KeyPair::from_ikm(&[7; 32]);
     let b = KeyPair::from_ikm(&[7; 32]);
     assert_eq!(a.public(), b.public());
-    assert_eq!(a.private().as_bytes(), b.private().as_bytes());
+    assert_eq!(a.private().as_seed(), b.private().as_seed());
 }
 
 #[test]
@@ -134,10 +134,21 @@ fn oversized_inputs() {
     let long_prefix = vec![0u8; u16::MAX as usize + 1];
     let mut buf = vec![0u8; long_prefix.len() + 2];
     assert_eq!(
-        write_info(&mut buf, &long_prefix, b""),
+        info_into(&mut buf, &long_prefix, b""),
         Err(Error::BadLength)
     );
     assert_eq!(info(&long_prefix, b""), Err(Error::BadLength));
+    assert_eq!(info(b"a", &long_prefix), Err(Error::BadLength));
+
+    let long_info = vec![0u8; u16::MAX as usize + 1];
+    assert_eq!(
+        open(&long_info, kp.private(), &env, b""),
+        Err(Error::BadLength)
+    );
+    assert_eq!(
+        export(&long_info, kp.private(), &env, b"ctx", &mut [0u8; 32]),
+        Err(Error::BadLength)
+    );
 }
 
 #[test]

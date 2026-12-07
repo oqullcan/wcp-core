@@ -1,6 +1,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
-#![warn(missing_docs)]
+#![deny(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 //! post-quantum sealed envelopes for rust.
 //!
@@ -28,17 +29,21 @@ pub mod env;
 pub mod err;
 /// optional hybrid suite.
 #[cfg(feature = "hybrid")]
+#[cfg_attr(docsrs, doc(cfg(feature = "hybrid")))]
 pub mod hybrid;
 /// key types.
 pub mod key;
 /// optional ml-dsa-65 signatures.
 #[cfg(feature = "sig")]
+#[cfg_attr(docsrs, doc(cfg(feature = "sig")))]
 pub mod sig;
 
-pub use env::{Envelope, Psk, export, open_inout, seal_inout, write_info};
+pub use env::{Envelope, Psk, export, info_into, open_inout, seal_inout_with_rng};
 #[cfg(feature = "alloc")]
-pub use env::{info, open, open_psk, seal_psk_with_rng, seal_with_rng};
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub use env::{export_psk, info, open, open_psk, seal_psk_with_rng, seal_with_rng};
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub use env::{seal, seal_psk};
 pub use err::Error;
 pub use hpke::rand_core;
@@ -54,7 +59,7 @@ pub const SUITE: u8 = 1;
 pub const PUBLIC_LEN: usize = 1184;
 
 /// private seed length in bytes.
-pub const PRIVATE_LEN: usize = 64;
+pub const PRIVATE_SEED_LEN: usize = 64;
 
 /// encapsulated key length in bytes.
 pub const ENC_LEN: usize = 1088;

@@ -2,13 +2,13 @@
 
 use wcp_core::{
     Error,
-    sig::{SIG_LEN, SigKeyPair, VERIFY_LEN, verify},
+    sig::{KeyPair, SIG_LEN, VERIFY_LEN, verify},
 };
 
 #[test]
 fn sign_and_verify() {
-    let kp = SigKeyPair::from_seed(&[1; 32]);
-    let pk = kp.public_bytes();
+    let kp = KeyPair::from_seed(&[1; 32]).unwrap();
+    let pk = kp.verifying_key();
     assert_eq!(pk.len(), VERIFY_LEN);
 
     let sig = kp.sign(b"message");
@@ -20,16 +20,21 @@ fn sign_and_verify() {
 
 #[test]
 fn bad_inputs() {
-    let kp = SigKeyPair::from_seed(&[2; 32]);
-    let pk = kp.public_bytes();
+    let kp = KeyPair::from_seed(&[2; 32]).unwrap();
+    let pk = kp.verifying_key();
     let sig = kp.sign(b"message");
 
     assert_eq!(verify(&pk[..10], b"message", &sig), Err(Error::BadLength));
     assert_eq!(verify(&pk, b"message", &sig[..10]), Err(Error::BadLength));
 
-    let other = SigKeyPair::from_seed(&[3; 32]);
+    let other = KeyPair::from_seed(&[3; 32]).unwrap();
     assert_eq!(
-        verify(&other.public_bytes(), b"message", &sig),
+        verify(&other.verifying_key(), b"message", &sig),
         Err(Error::BadSignature)
     );
+
+    assert!(matches!(
+        KeyPair::from_seed(&[0; 10]),
+        Err(Error::BadLength)
+    ));
 }

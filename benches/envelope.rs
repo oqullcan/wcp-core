@@ -3,8 +3,8 @@ use std::hint::black_box;
 use criterion::{Criterion, criterion_group, criterion_main};
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
 use wcp_core::{
-    ENC_LEN, Envelope, HEADER_LEN, KeyPair, TAG_LEN, export, info, open, open_inout, seal_inout,
-    seal_with_rng,
+    ENC_LEN, Envelope, HEADER_LEN, KeyPair, TAG_LEN, export, info, open, open_inout,
+    seal_inout_with_rng, seal_with_rng,
 };
 
 // deterministic rng for repeatable benchmarks.
@@ -117,10 +117,10 @@ fn suite(c: &mut Criterion) {
 
     let mut aad_buf = [0u8; HEADER_LEN + AAD.len()];
     let mut env_buf = [0u8; HEADER_LEN + ENC_LEN + PAYLOAD.len() + TAG_LEN];
-    group.bench_function("seal_inout", |b| {
+    group.bench_function("seal_inout_with_rng", |b| {
         b.iter(|| {
             rng.reset();
-            seal_inout(
+            seal_inout_with_rng(
                 black_box(&info),
                 keys.public(),
                 black_box(PAYLOAD),
@@ -135,7 +135,7 @@ fn suite(c: &mut Criterion) {
 
     // make sure the buffer holds a valid envelope even when run in isolation.
     rng.reset();
-    seal_inout(
+    seal_inout_with_rng(
         &info,
         keys.public(),
         PAYLOAD,

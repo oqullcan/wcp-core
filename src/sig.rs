@@ -3,6 +3,7 @@
 use alloc::vec::Vec;
 
 use ml_dsa::{Keypair, MlDsa65, Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use zeroize::Zeroize;
 
 use crate::Error;
 
@@ -12,22 +13,31 @@ pub const VERIFY_LEN: usize = 1952;
 /// signature length in bytes.
 pub const SIG_LEN: usize = 3309;
 
+/// seed length in bytes.
+pub const SEED_LEN: usize = 32;
+
 /// signature key pair.
-pub struct SigKeyPair {
+pub struct KeyPair {
     signing: SigningKey<MlDsa65>,
 }
 
-impl SigKeyPair {
+impl KeyPair {
     /// derive a key pair from a 32-byte seed.
-    pub fn from_seed(seed: &[u8; 32]) -> Self {
-        let seed = ml_dsa::Seed::from(*seed);
-        Self {
-            signing: SigningKey::<MlDsa65>::from_seed(&seed),
+    pub fn from_seed(seed: &[u8]) -> Result<Self, Error> {
+        if seed.len() != SEED_LEN {
+            return Err(Error::BadLength);
         }
+        let mut bytes = [0u8; SEED_LEN];
+        bytes.copy_from_slice(seed);
+        let mut seed = ml_dsa::Seed::from(bytes);
+        let signing = SigningKey::<MlDsa65>::from_seed(&seed);
+        seed.zeroize();
+        bytes.zeroize();
+        Ok(Self { signing })
     }
 
     /// verifying key bytes.
-    pub fn public_bytes(&self) -> Vec<u8> {
+    pub fn verifying_key(&self) -> Vec<u8> {
         self.signing.verifying_key().encode().as_slice().to_vec()
     }
 
