@@ -33,6 +33,8 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
         if: matrix.toolchain == 'stable'
+      - run: cargo doc --all-features --no-deps
+        if: matrix.toolchain == 'stable'
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'
 
