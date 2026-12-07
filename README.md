@@ -109,13 +109,13 @@ with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::KeyPair`,
 
 with `--no-default-features`, use `seal_inout_with_rng` and `open_inout`. the caller
 provides the output buffer, an aad scratch buffer and an rng. `info_into`
-builds hpke info without allocating. see `examples/inout.rs`.
+builds hpke info without allocating. see [the inout example](https://github.com/oqullcan/wcp-core/blob/main/examples/inout.rs).
 
 wasm uses `--no-default-features --features wasm` and a caller-provided rng.
 
 ## wire format
 
-see `SPEC.md`.
+see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
 
 ## limitations
 
@@ -134,8 +134,8 @@ see `SPEC.md`.
 - `export` does not authenticate the envelope. call `open` first.
 - the default is pq-only; hybrid is optional.
 
-post-quantum confidentiality and integrity only. no anonymity claim. see
-`SECURITY.md`.
+post-quantum confidentiality and integrity only. no anonymity claim. see the
+[security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).
 
 ## license
 
