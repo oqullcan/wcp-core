@@ -44,10 +44,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
       # rustdoc json, used by cargo-public-api, needs nightly
       - uses: dtolnay/rust-toolchain@nightly
-      - run: cargo install cargo-public-api --locked
+      # install-action has no cargo-public-api recipe, so cache cargo install
+      - uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: cargo-public-api@0.53.0
       - run: cargo +nightly public-api -ss --all-features > api.current
       - run: diff -u api.txt api.current
 

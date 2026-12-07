@@ -7,6 +7,7 @@
 - ci: run `cargo test` on msrv 1.89 and `cargo test --workspace` on stable.
 - benchmark `private_from_seed` and document that `open`/`export` expand the
   seed on every call (about 70 µs); the expanded key is not kept resident.
+- ci: cache the cargo-public-api install and use a single nightly toolchain.
 
 ## 0.11.0
 
