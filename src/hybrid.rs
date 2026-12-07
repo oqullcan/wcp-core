@@ -119,9 +119,15 @@ impl KeyPair {
     }
 
     /// derive a key pair from input keying material.
-    pub fn from_ikm(ikm: &[u8]) -> Self {
+    ///
+    /// `ikm` must be at least 32 bytes. use a uniformly random input of at
+    /// least 32 bytes for real keys.
+    pub fn from_ikm(ikm: &[u8]) -> Result<Self, Error> {
+        if ikm.len() < 32 {
+            return Err(Error::BadLength);
+        }
         let (sk, pk) = <Kem as KemTrait>::derive_keypair(ikm);
-        Self::from_hpke(sk, pk)
+        Ok(Self::from_hpke(sk, pk))
     }
 
     /// rebuild a key pair from a private seed.

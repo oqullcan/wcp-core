@@ -76,10 +76,20 @@ fn wrong_info_or_aad() {
 
 #[test]
 fn deterministic_keys() {
-    let a = KeyPair::from_ikm(&[7; 32]);
-    let b = KeyPair::from_ikm(&[7; 32]);
+    let a = KeyPair::from_ikm(&[7; 32]).unwrap();
+    let b = KeyPair::from_ikm(&[7; 32]).unwrap();
     assert_eq!(a.public(), b.public());
     assert_eq!(a.private().as_seed(), b.private().as_seed());
+}
+
+#[test]
+fn ikm_min_length() {
+    assert!(matches!(KeyPair::from_ikm(&[]), Err(Error::BadLength)));
+    assert!(matches!(KeyPair::from_ikm(&[1]), Err(Error::BadLength)));
+    assert!(matches!(KeyPair::from_ikm(&[1; 31]), Err(Error::BadLength)));
+    assert!(KeyPair::from_ikm(&[1; 32]).is_ok());
+    assert!(KeyPair::from_ikm(&[1; 64]).is_ok());
+    assert!(KeyPair::from_ikm(&[1; 4096]).is_ok());
 }
 
 #[test]
@@ -153,7 +163,7 @@ fn oversized_inputs() {
 
 #[test]
 fn export_is_deterministic() {
-    let kp = KeyPair::from_ikm(&[3; 32]);
+    let kp = KeyPair::from_ikm(&[3; 32]).unwrap();
     let inf = info(b"app", b"export").unwrap();
     let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
 
@@ -169,7 +179,7 @@ fn export_is_deterministic() {
 
     // export does not authenticate the ciphertext, so a wrong key succeeds
     // with a different secret instead of returning an error.
-    let other = KeyPair::from_ikm(&[4; 32]);
+    let other = KeyPair::from_ikm(&[4; 32]).unwrap();
     export(&inf, other.private(), &env, b"ctx", &mut c).unwrap();
     assert_ne!(a, c);
 }

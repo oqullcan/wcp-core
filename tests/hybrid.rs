@@ -108,8 +108,17 @@ fn tampered_and_wrong_key() {
 }
 
 #[test]
+fn ikm_min_length() {
+    assert!(matches!(KeyPair::from_ikm(&[]), Err(Error::BadLength)));
+    assert!(matches!(KeyPair::from_ikm(&[1]), Err(Error::BadLength)));
+    assert!(matches!(KeyPair::from_ikm(&[1; 31]), Err(Error::BadLength)));
+    assert!(KeyPair::from_ikm(&[1; 32]).is_ok());
+    assert!(KeyPair::from_ikm(&[1; 64]).is_ok());
+}
+
+#[test]
 fn keys() {
-    let a = KeyPair::from_ikm(&[5; 32]);
+    let a = KeyPair::from_ikm(&[5; 32]).unwrap();
     let b = KeyPair::from_seed(a.private().as_seed()).unwrap();
     assert_eq!(a.public(), b.public());
 
@@ -122,7 +131,7 @@ fn keys() {
 
 #[test]
 fn fixed_vector() {
-    let kp = KeyPair::from_ikm(&[0x66; 32]);
+    let kp = KeyPair::from_ikm(&[0x66; 32]).unwrap();
     let inf = info(b"app", b"hybrid-vector").unwrap();
     let mut rng = Fixed {
         bytes: [0x77; 32],

@@ -40,7 +40,7 @@ impl hpke::rand_core::TryCryptoRng for TestRng {}
 
 #[test]
 fn hpke_rs_opens_our_envelope() {
-    let kp = KeyPair::from_ikm(&[0x21; 32]);
+    let kp = KeyPair::from_ikm(&[0x21; 32]).unwrap();
     let mut info_buf = [0u8; 32];
     let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let info = &info_buf[..ilen];

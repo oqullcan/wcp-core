@@ -1,7 +1,9 @@
 # changelog
 
-## unreleased
+## 0.10.0
 
+- breaking: `KeyPair::from_ikm` (base and hybrid) returns `Result` and
+  rejects ikm shorter than 32 bytes with `bad length`.
 - lower msrv to 1.89 after verifying `cargo check --all-features` and the
   test suite on 1.89.0 (interop test excluded, its dev-dependency needs a
   newer toolchain).

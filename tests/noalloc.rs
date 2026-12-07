@@ -39,7 +39,7 @@ impl TryCryptoRng for Fixed {}
 
 #[test]
 fn no_alloc_roundtrip() {
-    let kp = KeyPair::from_ikm(&[0x31; 32]);
+    let kp = KeyPair::from_ikm(&[0x31; 32]).unwrap();
     let mut info_buf = [0u8; 32];
     let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let inf = &info_buf[..ilen];

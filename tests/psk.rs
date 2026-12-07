@@ -64,7 +64,7 @@ fn bad_bundle() {
 
 #[test]
 fn export_psk() {
-    let kp = KeyPair::from_ikm(&[6; 32]);
+    let kp = KeyPair::from_ikm(&[6; 32]).unwrap();
     let inf = info(b"app", b"psk").unwrap();
     let psk = Psk::new(&KEY, b"device-1").unwrap();
     let env = seal_psk(&inf, kp.public(), &psk, b"secret", b"").unwrap();

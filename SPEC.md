@@ -30,6 +30,8 @@ checked.
 - suite 2 private key: 32-byte seed, zeroized on drop.
 
 lengths are checked before parsing. malformed keys return `bad key`.
+`KeyPair::from_ikm` requires at least 32 bytes and returns `bad length`
+otherwise.
 
 ## context and aad
 

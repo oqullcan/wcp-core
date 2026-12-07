@@ -45,7 +45,7 @@ impl TryCryptoRng for Fixed {}
 
 #[test]
 fn roundtrip_and_alloc_interop() {
-    let kp = KeyPair::from_ikm(&[0x33; 32]);
+    let kp = KeyPair::from_ikm(&[0x33; 32]).unwrap();
     let mut info_buf = [0u8; 64];
     let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let inf = &info_buf[..ilen];
@@ -99,7 +99,7 @@ fn roundtrip_and_alloc_interop() {
 
 #[test]
 fn buffer_errors() {
-    let kp = KeyPair::from_ikm(&[0x55; 32]);
+    let kp = KeyPair::from_ikm(&[0x55; 32]).unwrap();
     let inf = [0u8; 2];
     let mut aad_buf = [0u8; 2];
     let mut rng = Fixed::new(vec![0x66; 32]);
@@ -133,7 +133,7 @@ fn buffer_errors() {
 
 #[test]
 fn tampered_tag() {
-    let kp = KeyPair::from_ikm(&[0x77; 32]);
+    let kp = KeyPair::from_ikm(&[0x77; 32]).unwrap();
     let inf = [0u8; 2];
     let mut aad_buf = [0u8; 2];
     let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + 1 + TAG_LEN];

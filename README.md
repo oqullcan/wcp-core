@@ -42,8 +42,9 @@ let plain = open(&ctx, keys.private(), &env, b"aad").unwrap();
 assert_eq!(plain, b"payload");
 ```
 
-keys can be derived from ikm with `KeyPair::from_ikm`, or rebuilt from a seed
-with `KeyPair::from_seed`. private seeds are zeroized on drop.
+keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`,
+or rebuilt from a seed with `KeyPair::from_seed`. private seeds are zeroized
+on drop.
 
 ## psk mode
 

@@ -60,12 +60,12 @@ const EXPORT_CTX: &[u8] = b"bench export";
 fn suite(c: &mut Criterion) {
     let mut group = c.benchmark_group("default");
 
-    let keys = KeyPair::from_ikm(IKM);
+    let keys = KeyPair::from_ikm(IKM).unwrap();
     let info = info(b"bench", b"context").unwrap();
     let mut rng = Fixed::new();
 
     group.bench_function("keypair_from_ikm", |b| {
-        b.iter(|| KeyPair::from_ikm(black_box(IKM)))
+        b.iter(|| KeyPair::from_ikm(black_box(IKM)).unwrap())
     });
 
     group.bench_function("seal_with_rng", |b| {
@@ -170,12 +170,12 @@ fn hybrid(c: &mut Criterion) {
     use wcp_core::hybrid;
 
     let mut group = c.benchmark_group("hybrid");
-    let keys = hybrid::KeyPair::from_ikm(IKM);
+    let keys = hybrid::KeyPair::from_ikm(IKM).unwrap();
     let info = info(b"bench", b"context").unwrap();
     let mut rng = Fixed::new();
 
     group.bench_function("keypair_from_ikm", |b| {
-        b.iter(|| hybrid::KeyPair::from_ikm(black_box(IKM)))
+        b.iter(|| hybrid::KeyPair::from_ikm(black_box(IKM)).unwrap())
     });
 
     group.bench_function("seal_with_rng", |b| {
