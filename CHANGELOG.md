@@ -1,5 +1,13 @@
 # changelog
 
+## 0.11.0
+
+- add hybrid psk mode: `hybrid::{seal_psk, seal_psk_with_rng, open_psk, export_psk}`.
+- add hybrid no-alloc path: `hybrid::{seal_inout_with_rng, open_inout}`.
+- expand fuzz targets: keys, psk, sig and a suite-aware envelope target.
+- document measured performance in the readme and fix the bench ikm length.
+- regenerate the public api baseline with all features.
+
 ## 0.10.0
 
 - breaking: `KeyPair::from_ikm` (base and hybrid) returns `Result` and
