@@ -34,12 +34,22 @@
 - add vectors for each new mode and suite — partial (hybrid pinned; psk covered by tests)
 - run a third-party security review before calling any mode stable
 
-## 1.0.0 — stability
+## 1.0.0 — stability, blocked
+
+1.0 is only considered when all three conditions hold:
+
+- (a) an independent external security review of the envelope layer is done.
+- (b) `hpke`, `x-wing` and `ml-dsa` reach 1.0 or a reviewed release, or their
+  current versions are consciously accepted and documented.
+- (c) the drafts we rely on become rfcs, or we accept and document that the
+  wire format may change with `draft-ietf-hpke-pq-04`.
+
+until then the crate stays in 0.x. 0.x minor releases may contain breaking
+changes. the groundwork below is done but does not unblock 1.0:
 
 - freeze public api and commit to semver
 - decide msrv policy and document it — done
-- complete independent review or audit of the envelope layer (internal
-  read-only review done in 0.9.0; external audit still pending)
+- internal read-only review of the envelope layer — done in 0.9.0
 - publish crate metadata and docs.rs build
 - add release checklist and yank policy — done
 - add api guardrails (semver-checks, public-api baseline, Send + Sync asserts) — done

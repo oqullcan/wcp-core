@@ -4,6 +4,10 @@
 
 - `0.x`: patch per job, minor for a new feature group (a mode, a suite, a
   feature flag). breaking changes may land in a minor release.
+- batch breaking changes: collect them and ship one minor release with a
+  migration note. do not publish more than one minor per day, and never
+  several minors in a row just to number individual commits.
+- 1.0 is blocked until the conditions in `ROADMAP.md` are met.
 - `1.0+`: semver for the public api.
 
 ## checklist
