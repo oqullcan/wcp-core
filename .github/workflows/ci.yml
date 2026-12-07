@@ -46,7 +46,7 @@ jobs:
       # rustdoc json, used by cargo-public-api, needs nightly
       - uses: dtolnay/rust-toolchain@nightly
       - run: cargo install cargo-public-api --locked
-      - run: cargo +nightly public-api -ss > api.current
+      - run: cargo +nightly public-api -ss --all-features > api.current
       - run: diff -u api.txt api.current
 
   semver:

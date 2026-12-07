@@ -63,6 +63,48 @@ impl core::fmt::Display for wcp_core::err::Error
 pub fn wcp_core::err::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for wcp_core::err::Error
 impl core::marker::StructuralPartialEq for wcp_core::err::Error
+pub mod wcp_core::hybrid
+pub struct wcp_core::hybrid::KeyPair
+impl wcp_core::hybrid::KeyPair
+pub fn wcp_core::hybrid::KeyPair::from_ikm(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::hybrid::KeyPair::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::hybrid::KeyPair::generate() -> Self
+pub fn wcp_core::hybrid::KeyPair::generate_with_rng(&mut impl rand_core::CryptoRng) -> Self
+pub fn wcp_core::hybrid::KeyPair::private(&self) -> &wcp_core::hybrid::PrivateKey
+pub fn wcp_core::hybrid::KeyPair::public(&self) -> &wcp_core::hybrid::PublicKey
+pub struct wcp_core::hybrid::PrivateKey(_)
+impl wcp_core::hybrid::PrivateKey
+pub fn wcp_core::hybrid::PrivateKey::as_seed(&self) -> &[u8]
+pub fn wcp_core::hybrid::PrivateKey::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::ops::drop::Drop for wcp_core::hybrid::PrivateKey
+pub fn wcp_core::hybrid::PrivateKey::drop(&mut self)
+pub struct wcp_core::hybrid::PublicKey(_)
+impl wcp_core::hybrid::PublicKey
+pub fn wcp_core::hybrid::PublicKey::as_bytes(&self) -> &[u8]
+pub fn wcp_core::hybrid::PublicKey::from_bytes(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::clone::Clone for wcp_core::hybrid::PublicKey
+pub fn wcp_core::hybrid::PublicKey::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::hybrid::PublicKey
+impl core::cmp::PartialEq for wcp_core::hybrid::PublicKey
+pub fn wcp_core::hybrid::PublicKey::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wcp_core::hybrid::PublicKey
+pub fn wcp_core::hybrid::PublicKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wcp_core::hybrid::PublicKey
+pub const wcp_core::hybrid::ENC_LEN: usize
+pub const wcp_core::hybrid::PRIVATE_SEED_LEN: usize
+pub const wcp_core::hybrid::PUBLIC_LEN: usize
+pub const wcp_core::hybrid::SUITE: u8
+pub fn wcp_core::hybrid::export(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::hybrid::export_psk(&[u8], &wcp_core::hybrid::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::hybrid::open(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::hybrid::open_inout(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8], &mut [u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::hybrid::open_psk(&[u8], &wcp_core::hybrid::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::hybrid::seal(&[u8], &wcp_core::hybrid::PublicKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::hybrid::seal_inout_with_rng(&[u8], &wcp_core::hybrid::PublicKey, &[u8], &[u8], &mut [u8], &mut [u8], &mut impl rand_core::CryptoRng) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::hybrid::seal_psk(&[u8], &wcp_core::hybrid::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::hybrid::seal_psk_with_rng(&[u8], &wcp_core::hybrid::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::hybrid::seal_with_rng(&[u8], &wcp_core::hybrid::PublicKey, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub type wcp_core::hybrid::Kem = hpke::kem::xwing::XWingRejectNonContrib
 pub mod wcp_core::key
 pub struct wcp_core::key::KeyPair
 impl wcp_core::key::KeyPair
@@ -90,6 +132,16 @@ pub fn wcp_core::key::PublicKey::eq(&self, &Self) -> bool
 impl core::fmt::Debug for wcp_core::key::PublicKey
 pub fn wcp_core::key::PublicKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for wcp_core::key::PublicKey
+pub mod wcp_core::sig
+pub struct wcp_core::sig::KeyPair
+impl wcp_core::sig::KeyPair
+pub fn wcp_core::sig::KeyPair::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::sig::KeyPair::sign(&self, &[u8]) -> alloc::vec::Vec<u8>
+pub fn wcp_core::sig::KeyPair::verifying_key(&self) -> alloc::vec::Vec<u8>
+pub const wcp_core::sig::SEED_LEN: usize
+pub const wcp_core::sig::SIG_LEN: usize
+pub const wcp_core::sig::VERIFY_LEN: usize
+pub fn wcp_core::sig::verify(&[u8], &[u8], &[u8]) -> core::result::Result<(), wcp_core::err::Error>
 #[non_exhaustive] pub enum wcp_core::Error
 pub wcp_core::Error::BadKey
 pub wcp_core::Error::BadLength
