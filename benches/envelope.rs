@@ -68,6 +68,11 @@ fn suite(c: &mut Criterion) {
         b.iter(|| KeyPair::from_ikm(black_box(IKM)).unwrap())
     });
 
+    let seed = [0x5a; 64];
+    group.bench_function("private_from_seed", |b| {
+        b.iter(|| wcp_core::PrivateKey::from_seed(black_box(&seed)).unwrap())
+    });
+
     group.bench_function("seal_with_rng", |b| {
         b.iter(|| {
             rng.reset();

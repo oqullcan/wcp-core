@@ -32,6 +32,7 @@ default suite (ml-kem-768 + shake128 + aes-gcm-128):
 | operation | median |
 | --- | --- |
 | `keypair_from_ikm` | ~69 µs |
+| `private_from_seed` | ~70 µs |
 | `seal_with_rng` | ~85 µs |
 | `open` | ~178 µs |
 | `export` | ~178 µs |
@@ -41,6 +42,11 @@ default suite (ml-kem-768 + shake128 + aes-gcm-128):
 
 hybrid suite (x-wing): `keypair_from_ikm` ~198 µs, `seal_with_rng` ~160 µs,
 `open` ~356 µs.
+
+`open` and `export` re-derive the expanded private key from the seed on every
+call (about 70 µs here, the `private_from_seed` row). the expanded key is not
+kept in memory; only the 64-byte (or 32-byte hybrid) seed lives in
+`PrivateKey` and is zeroized on drop.
 
 reproduce:
 

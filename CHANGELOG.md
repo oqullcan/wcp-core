@@ -5,6 +5,8 @@
 - move the hpke-rs interop test to a separate workspace member so the root
   package tests run on msrv 1.89.
 - ci: run `cargo test` on msrv 1.89 and `cargo test --workspace` on stable.
+- benchmark `private_from_seed` and document that `open`/`export` expand the
+  seed on every call (about 70 µs); the expanded key is not kept resident.
 
 ## 0.11.0
 
