@@ -1,7 +1,10 @@
 #![cfg(feature = "std")]
 
 use proptest::prelude::*;
-use wcp_core::{ENC_LEN, Envelope, HEADER_LEN, KeyPair, TAG_LEN, VERSION, info, open, seal};
+use wcp_core::{
+    ENC_LEN, Envelope, HEADER_LEN, KeyPair, Psk, TAG_LEN, VERSION, info, open, open_psk, seal,
+    seal_psk,
+};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
@@ -39,5 +42,29 @@ proptest! {
         let i = pos.index(env.len());
         env[i] ^= 1;
         prop_assert!(open(&inf, keys.private(), &env, b"").is_err());
+    }
+
+    #[test]
+    fn psk_roundtrip(
+        pt in prop::collection::vec(any::<u8>(), 0..512),
+        aad in prop::collection::vec(any::<u8>(), 0..64),
+    ) {
+        let keys = KeyPair::from_ikm(&[5; 32]).unwrap();
+        let psk = Psk::new(&[6; 32], b"device").unwrap();
+        let inf = info(b"prop", b"psk").unwrap();
+        let env = seal_psk(&inf, keys.public(), &psk, &pt, &aad).unwrap();
+        prop_assert_eq!(open_psk(&inf, keys.private(), &psk, &env, &aad).unwrap(), pt);
+    }
+
+    #[test]
+    fn psk_wrong_key_rejected(
+        pt in prop::collection::vec(any::<u8>(), 0..256),
+    ) {
+        let keys = KeyPair::from_ikm(&[5; 32]).unwrap();
+        let psk = Psk::new(&[6; 32], b"device").unwrap();
+        let wrong = Psk::new(&[8; 32], b"device").unwrap();
+        let inf = info(b"prop", b"psk").unwrap();
+        let env = seal_psk(&inf, keys.public(), &psk, &pt, b"").unwrap();
+        prop_assert!(open_psk(&inf, keys.private(), &wrong, &env, b"").is_err());
     }
 }
