@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.11.4
 
 - fix property tests that assumed a single suite when hybrid is enabled.
 
