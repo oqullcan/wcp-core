@@ -80,9 +80,17 @@ is not encoded in the envelope, so bind it in `info` when mixing modes.
 
 ## hybrid suite
 
-with `--features hybrid`, `hybrid::seal` and `hybrid::open` use suite `0x02`:
-x-wing (x25519 + ml-kem-768). it is a non-default transitional option for
+with `--features hybrid`, suite `0x02` is available under `hybrid`: x-wing
+(x25519 + ml-kem-768, draft-06). it is a non-default transitional option for
 interop; the default path stays pure ml-kem.
+
+- base: `hybrid::seal`, `hybrid::seal_with_rng`, `hybrid::open`, `hybrid::export`
+- psk: `hybrid::seal_psk`, `hybrid::seal_psk_with_rng`, `hybrid::open_psk`,
+  `hybrid::export_psk`
+- no alloc: `hybrid::seal_inout_with_rng`, `hybrid::open_inout`
+
+as in base mode, the psk mode is not encoded in the envelope; bind it in
+`info` when mixing modes.
 
 ## signatures
 
