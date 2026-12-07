@@ -12,10 +12,14 @@ proptest! {
 
     #[test]
     fn parse_never_panics(data in prop::collection::vec(any::<u8>(), 0..4096)) {
+        // the parser accepts both suites when hybrid is enabled
         if let Ok(env) = Envelope::parse(&data) {
             prop_assert_eq!(env.version(), VERSION);
-            prop_assert_eq!(env.suite(), hybrid::SUITE);
-            prop_assert_eq!(env.enc().len(), ENC_LEN);
+            match env.suite() {
+                wcp_core::SUITE => prop_assert_eq!(env.enc().len(), wcp_core::ENC_LEN),
+                hybrid::SUITE => prop_assert_eq!(env.enc().len(), ENC_LEN),
+                other => prop_assert!(false, "unexpected suite {}", other),
+            }
             prop_assert!(env.ct().len() >= TAG_LEN);
         }
     }

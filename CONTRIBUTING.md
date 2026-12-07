@@ -46,6 +46,16 @@ pull request without a matching changelog entry.
 do not open public issues for vulnerabilities. see `SECURITY.md` for the private
 reporting process.
 
+## property tests
+
+`*.proptest-regressions` files are committed: they replay inputs that once
+failed. when property tests are added or changed, run them at least 10 times
+before tagging:
+
+```sh
+for i in $(seq 1 10); do cargo test --all-features --test prop --test prop_hybrid || break; done
+```
+
 ## pull requests
 
 - keep changes small and reversible.

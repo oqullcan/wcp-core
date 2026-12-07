@@ -17,6 +17,8 @@
 3. `cargo clippy --all-features --all-targets -- -D warnings`.
 4. `cargo test --all-features`, `cargo test --workspace --all-features`
    (includes the interop member) and `cargo test --features hybrid`.
+   if property tests were added or changed, run them at least 10 times:
+   `for i in $(seq 1 10); do cargo test --all-features --test prop --test prop_hybrid || break; done`
 5. `cargo check --no-default-features`.
 6. `cargo check --no-default-features --features wasm --target wasm32-unknown-unknown`.
 7. `cargo deny check`.

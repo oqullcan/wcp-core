@@ -1,5 +1,9 @@
 # changelog
 
+## unreleased
+
+- fix property tests that assumed a single suite when hybrid is enabled.
+
 ## 0.11.3
 
 - fix the `context` and `inout` examples, which used ikm shorter than 32
