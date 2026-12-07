@@ -131,15 +131,6 @@ planned as a non-default option.
 - rfc 9180 — hpke
 - draft-ietf-hpke-pq-04 — pure pq kem extension
 
-recent ai-assisted findings announced by anthropic and openai do not affect
-nist post-quantum standards. anthropic's lattice papers are asymptotic and not
-practical for ml-kem or ml-dsa parameters.
-
-references:
-- https://www.anthropic.com/news/joint-statement-cryptography
-- https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities
-- https://github.com/anthropics/formal-math/tree/main/lattices
-
 ## vectors
 
 - `tests/data/pq.json`: upstream rust-hpke suite `0x41/0x01/0x01`.
