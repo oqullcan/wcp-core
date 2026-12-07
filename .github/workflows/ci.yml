@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        toolchain: [stable, 1.100.0]
+        toolchain: [stable, 1.89.0]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -15,14 +15,24 @@ jobs:
           toolchain: ${{ matrix.toolchain }}
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
+      # msrv job only checks the library: the hpke-rs dev-dependency used by
+      # the interop test needs a newer toolchain.
+      - run: cargo check --all-features
+        if: matrix.toolchain != 'stable'
       - run: cargo fmt --check
         if: matrix.toolchain == 'stable'
       - run: cargo clippy --all-features -- -D warnings
+        if: matrix.toolchain == 'stable'
       - run: cargo test --all-features
+        if: matrix.toolchain == 'stable'
       - run: cargo test --features hybrid
+        if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features
+        if: matrix.toolchain == 'stable'
       - run: cargo test --no-default-features
+        if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
+        if: matrix.toolchain == 'stable'
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'
 

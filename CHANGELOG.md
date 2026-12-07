@@ -1,5 +1,11 @@
 # changelog
 
+## unreleased
+
+- lower msrv to 1.89 after verifying `cargo check --all-features` and the
+  test suite on 1.89.0 (interop test excluded, its dev-dependency needs a
+  newer toolchain).
+
 ## 0.9.0
 
 security hardening from an independent review:
