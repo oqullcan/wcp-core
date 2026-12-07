@@ -38,7 +38,8 @@
 
 - freeze public api and commit to semver
 - decide msrv policy and document it — done
-- complete independent review or audit of the envelope layer
+- complete independent review or audit of the envelope layer (internal
+  read-only review done in 0.9.0; external audit still pending)
 - publish crate metadata and docs.rs build
 - add release checklist and yank policy — done
 - add api guardrails (semver-checks, public-api baseline, Send + Sync asserts)

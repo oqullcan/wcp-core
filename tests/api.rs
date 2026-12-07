@@ -138,6 +138,17 @@ fn oversized_inputs() {
         Err(Error::BadLength)
     );
     assert_eq!(info(&long_prefix, b""), Err(Error::BadLength));
+    assert_eq!(info(b"a", &long_prefix), Err(Error::BadLength));
+
+    let long_info = vec![0u8; u16::MAX as usize + 1];
+    assert_eq!(
+        open(&long_info, kp.private(), &env, b""),
+        Err(Error::BadLength)
+    );
+    assert_eq!(
+        export(&long_info, kp.private(), &env, b"ctx", &mut [0u8; 32]),
+        Err(Error::BadLength)
+    );
 }
 
 #[test]

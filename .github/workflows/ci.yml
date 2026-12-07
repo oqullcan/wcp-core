@@ -13,6 +13,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.toolchain }}
+          components: clippy, rustfmt
           targets: wasm32-unknown-unknown
       - run: cargo fmt --check
         if: matrix.toolchain == 'stable'
@@ -20,9 +21,18 @@ jobs:
       - run: cargo test --all-features
       - run: cargo test --features hybrid
       - run: cargo check --no-default-features
+      - run: cargo test --no-default-features
       - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'
+
+  semver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@cargo-semver-checks
+      - run: cargo semver-checks check-release
 
   pqc-scan:
     runs-on: ubuntu-latest

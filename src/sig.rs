@@ -29,7 +29,9 @@ impl KeyPair {
         }
         let mut bytes = [0u8; SEED_LEN];
         bytes.copy_from_slice(seed);
-        let signing = SigningKey::<MlDsa65>::from_seed(&ml_dsa::Seed::from(bytes));
+        let mut seed = ml_dsa::Seed::from(bytes);
+        let signing = SigningKey::<MlDsa65>::from_seed(&seed);
+        seed.zeroize();
         bytes.zeroize();
         Ok(Self { signing })
     }

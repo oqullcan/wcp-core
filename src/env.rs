@@ -80,10 +80,33 @@ pub(crate) fn header(suite: u8) -> [u8; HEADER_LEN] {
     [VERSION, suite]
 }
 
+fn info_len(prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
+    if prefix.len() > u16::MAX as usize {
+        return Err(Error::BadLength);
+    }
+    let len = prefix
+        .len()
+        .checked_add(context.len())
+        .and_then(|n| n.checked_add(2))
+        .ok_or(Error::BadLength)?;
+    if len > u16::MAX as usize {
+        return Err(Error::BadLength);
+    }
+    Ok(len)
+}
+
+/// check that hpke can consume this info string.
+pub(crate) fn check_info(info: &[u8]) -> Result<(), Error> {
+    if info.len() > u16::MAX as usize {
+        return Err(Error::BadLength);
+    }
+    Ok(())
+}
+
 /// write hpke info into a caller-provided buffer.
 pub fn info_into(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
-    let len = 2 + prefix.len() + context.len();
-    if buf.len() < len || prefix.len() > u16::MAX as usize {
+    let len = info_len(prefix, context)?;
+    if buf.len() < len {
         return Err(Error::BadLength);
     }
     buf[..2].copy_from_slice(&(prefix.len() as u16).to_be_bytes());
@@ -94,14 +117,13 @@ pub fn info_into(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize,
 
 /// build hpke info in a vec.
 ///
-/// returns `bad length` if the prefix is longer than `u16::max`.
+/// returns `bad length` if the prefix is longer than `u16::max` or the
+/// result would not fit in a hpke info string.
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn info(prefix: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
-    if prefix.len() > u16::MAX as usize {
-        return Err(Error::BadLength);
-    }
-    let mut out = alloc::vec![0u8; 2 + prefix.len() + context.len()];
+    let len = info_len(prefix, context)?;
+    let mut out = alloc::vec![0u8; len];
     let n = info_into(&mut out, prefix, context)?;
     out.truncate(n);
     Ok(out)
@@ -144,6 +166,7 @@ pub fn seal_inout_with_rng(
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<usize, Error> {
     let needed = HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN;
+    check_info(info)?;
     if out.len() < needed {
         return Err(Error::BadLength);
     }
@@ -166,6 +189,8 @@ pub fn seal_inout_with_rng(
 }
 
 /// open into a caller-provided buffer, without allocating.
+///
+/// on error, `out` is left in an unspecified state and must not be used.
 pub fn open_inout(
     info: &[u8],
     sk: &PrivateKey,
@@ -175,6 +200,7 @@ pub fn open_inout(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     let env = Envelope::parse(bytes)?;
+    check_info(info)?;
     if env.suite() != SUITE {
         return Err(Error::BadSuite);
     }
@@ -202,6 +228,7 @@ pub(crate) fn seal_base<K: KemTrait>(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
     let (enc, mut ctx) =
         hpke::setup_sender_with_rng::<Aead, Kdf, K>(&OpModeS::Base, pk, info, rng)?;
     let ct = ctx.seal(pt, &full_aad(suite, aad))?;
@@ -216,6 +243,7 @@ pub(crate) fn seal_base_sys<K: KemTrait>(
     pt: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
     let (enc, mut ctx) = hpke::setup_sender::<Aead, Kdf, K>(&OpModeS::Base, pk, info)?;
     let ct = ctx.seal(pt, &full_aad(suite, aad))?;
     Ok(frame(suite, enc.to_bytes().as_slice(), &ct))
@@ -232,6 +260,7 @@ pub(crate) fn open_base<K: KemTrait>(
     if env.suite() != suite {
         return Err(Error::BadSuite);
     }
+    check_info(info)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     Ok(ctx.open(env.ct(), &full_aad(suite, aad))?)
@@ -248,6 +277,7 @@ pub(crate) fn export_base<K: KemTrait>(
     if env.suite() != suite {
         return Err(Error::BadSuite);
     }
+    check_info(info)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     Ok(recv.export(ctx, out)?)
@@ -291,10 +321,16 @@ pub struct Psk<'a> {
 impl<'a> Psk<'a> {
     /// build a psk bundle.
     ///
-    /// key and id must both be empty or both be non-empty. the key should
-    /// carry at least 32 bytes of entropy.
+    /// key and id must both be empty or both be non-empty. a non-empty key
+    /// must be at least 32 bytes, and key and id must fit a hpke psk bundle.
     pub fn new(key: &'a [u8], id: &'a [u8]) -> Result<Self, Error> {
         hpke::PskBundle::new(key, id).map_err(|_| Error::BadPsk)?;
+        if key.len() > u16::MAX as usize || id.len() > u16::MAX as usize {
+            return Err(Error::BadLength);
+        }
+        if !key.is_empty() && key.len() < 32 {
+            return Err(Error::BadPsk);
+        }
         Ok(Self { key, id })
     }
 
@@ -334,6 +370,7 @@ pub fn seal_psk_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
     let bundle = psk_bundle(psk)?;
     let pk = pk.hpke()?;
     let (enc, mut ctx) =
@@ -352,6 +389,7 @@ pub fn seal_psk(
     pt: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
     let bundle = psk_bundle(psk)?;
     let pk = pk.hpke()?;
     let (enc, mut ctx) = hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info)?;
@@ -369,6 +407,7 @@ pub fn open_psk(
     bytes: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
     let bundle = psk_bundle(psk)?;
     let env = Envelope::parse(bytes)?;
     if env.suite() != SUITE {
@@ -380,11 +419,11 @@ pub fn open_psk(
     Ok(ctx.open(env.ct(), &full_aad(SUITE, aad))?)
 }
 
-/// export a secret from an envelope.
+/// export a secret from a base-mode envelope.
 ///
 /// the hpke exporter does not authenticate the ciphertext, so this ignores
 /// `aad` and accepts tampered envelopes. call `open` first when authenticity
-/// matters.
+/// matters. this uses base mode only; use `export_psk` for psk envelopes.
 pub fn export(
     info: &[u8],
     sk: &PrivateKey,
@@ -394,4 +433,29 @@ pub fn export(
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
     export_base::<Kem>(SUITE, info, &sk.hpke()?, &env, ctx, out)
+}
+
+/// export a secret from a psk envelope.
+///
+/// like `export`, the hpke exporter does not authenticate the ciphertext.
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn export_psk(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    check_info(info)?;
+    let bundle = psk_bundle(psk)?;
+    let env = Envelope::parse(bytes)?;
+    if env.suite() != SUITE {
+        return Err(Error::BadSuite);
+    }
+    let sk = sk.hpke()?;
+    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc())?;
+    let recv = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Psk(bundle), &sk, &enc, info)?;
+    Ok(recv.export(ctx, out)?)
 }

@@ -1,5 +1,18 @@
 # changelog
 
+## 0.9.0
+
+security hardening from an independent review:
+
+- reject `info`, psk key or psk id longer than `u16::max` before hpke can
+  panic on them (`bad length`).
+- `info_into` and `info` use checked length arithmetic.
+- `Psk::new` rejects non-empty keys shorter than 32 bytes.
+- zeroize the temporary ml-dsa seed in `sig::KeyPair::from_seed`.
+- document that `open_inout` leaves `out` unspecified on error.
+- add `export_psk` and state that `export` is base-mode only.
+- fuzz the open path with variable info and hybrid inputs.
+
 ## 0.8.0
 
 breaking naming cleanup ahead of 1.0:

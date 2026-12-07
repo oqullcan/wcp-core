@@ -56,4 +56,30 @@ fn modes_do_not_mix() {
 #[test]
 fn bad_bundle() {
     assert!(matches!(Psk::new(&KEY, b""), Err(Error::BadPsk)));
+    assert!(matches!(Psk::new(&[1; 31], b"id"), Err(Error::BadPsk)));
+    let long = vec![1u8; u16::MAX as usize + 1];
+    assert!(matches!(Psk::new(&long, b"id"), Err(Error::BadLength)));
+    assert!(matches!(Psk::new(&KEY, &long), Err(Error::BadLength)));
+}
+
+#[test]
+fn export_psk() {
+    let kp = KeyPair::from_ikm(&[6; 32]);
+    let inf = info(b"app", b"psk").unwrap();
+    let psk = Psk::new(&KEY, b"device-1").unwrap();
+    let env = seal_psk(&inf, kp.public(), &psk, b"secret", b"").unwrap();
+
+    let mut a = [0u8; 32];
+    let mut b = [0u8; 32];
+    wcp_core::export_psk(&inf, kp.private(), &psk, &env, b"ctx", &mut a).unwrap();
+    wcp_core::export_psk(&inf, kp.private(), &psk, &env, b"ctx", &mut b).unwrap();
+    assert_eq!(a, b);
+
+    // base export ignores the psk, so it derives a different secret
+    wcp_core::export(&inf, kp.private(), &env, b"ctx", &mut b).unwrap();
+    assert_ne!(a, b);
+
+    let wrong = Psk::new(&KEY, b"device-2").unwrap();
+    wcp_core::export_psk(&inf, kp.private(), &wrong, &env, b"ctx", &mut b).unwrap();
+    assert_ne!(a, b);
 }
