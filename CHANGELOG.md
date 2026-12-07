@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.11.1
 
 - move the hpke-rs interop test to a separate workspace member so the root
   package tests run on msrv 1.89.
