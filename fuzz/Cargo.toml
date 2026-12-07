@@ -12,7 +12,7 @@ libfuzzer-sys = "0.4"
 
 [dependencies.wcp-core]
 path = ".."
-features = ["hybrid"]
+features = ["hybrid", "sig"]
 
 [[bin]]
 name = "parse"
@@ -24,6 +24,34 @@ bench = false
 [[bin]]
 name = "open"
 path = "fuzz_targets/open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "keys"
+path = "fuzz_targets/keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "psk"
+path = "fuzz_targets/psk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sig"
+path = "fuzz_targets/sig.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "envelope"
+path = "fuzz_targets/envelope.rs"
 test = false
 doc = false
 bench = false
