@@ -7,6 +7,7 @@ byte-slice apis, no runtime, no i/o, no global state.
 
 ```sh
 cargo test --all-features
+cargo test --workspace --all-features
 cargo test --features hybrid
 cargo fmt --check
 cargo clippy --all-features --all-targets -- -D warnings
@@ -15,7 +16,9 @@ cargo check --no-default-features --features wasm --target wasm32-unknown-unknow
 ```
 
 `--all-features` covers `std`, `sig`, `hybrid` and `wasm`. run the dedicated
-`hybrid` command as well when touching suite `0x02`.
+`hybrid` command as well when touching suite `0x02`. the hpke-rs interop test
+is a separate workspace member so it does not raise the msrv; `--workspace`
+includes it.
 
 ## msrv
 

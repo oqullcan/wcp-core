@@ -15,7 +15,8 @@
 1. work from a clean tree on `main`; no uncommitted changes.
 2. `cargo fmt --check`.
 3. `cargo clippy --all-features --all-targets -- -D warnings`.
-4. `cargo test --all-features` and `cargo test --features hybrid`.
+4. `cargo test --all-features`, `cargo test --workspace --all-features`
+   (includes the interop member) and `cargo test --features hybrid`.
 5. `cargo check --no-default-features`.
 6. `cargo check --no-default-features --features wasm --target wasm32-unknown-unknown`.
 7. `cargo deny check`.
