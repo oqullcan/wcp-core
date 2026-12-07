@@ -29,9 +29,9 @@
 - add auth hpke mode — not applicable to ml-kem (no authenticated encapsulation)
 - add optional x25519mlkem768 hybrid mode (rfc 10024) behind a non-default feature — done (0.6.0, x-wing)
 - add ml-dsa-65 signature helper behind a non-default feature — done (0.5.0)
-- define a versioned suite negotiation format in spec.md
+- define a versioned suite negotiation format in spec.md — done (version + suite header)
 - keep classical primitives out of every default path
-- add vectors for each new mode and suite
+- add vectors for each new mode and suite — partial (hybrid pinned; psk covered by tests)
 - run a third-party security review before calling any mode stable
 
 ## 1.0.0 — stability
@@ -45,8 +45,8 @@
 - add api guardrails (semver-checks, public-api baseline, Send + Sync asserts) — done
   (`api.txt` is the baseline; regenerate it only for intentional api changes)
 - rename `info`/`write_info` and `PrivateKey::as_bytes` before freezing — done (0.8.0)
-- add `#[cfg_attr(docsrs, doc(cfg(...)))]` feature annotations
-- keep github in the workflow: push to origin, never force-push
+- add `#[cfg_attr(docsrs, doc(cfg(...)))]` feature annotations — done (0.8.0)
+- keep github in the workflow: push to origin, never force-push — active
 
 ## later
 
