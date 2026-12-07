@@ -57,10 +57,12 @@ cargo bench --bench envelope --features hybrid -- --quick
 
 ## docs
 
-- `SPEC.md` — wire format and threat model
-- `SECURITY.md` — reporting and support policy
-- `ROADMAP.md` — planned work
-- `CHANGELOG.md` — releases
+- [api docs](https://docs.rs/wcp-core) · [crates.io](https://crates.io/crates/wcp-core)
+- [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md) — wire format and threat model
+- [security](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md) — reporting and support policy
+- [roadmap](https://github.com/oqullcan/wcp-core/blob/main/ROADMAP.md) — planned work
+- [changelog](https://github.com/oqullcan/wcp-core/blob/main/CHANGELOG.md) — releases
+- [contributing](https://github.com/oqullcan/wcp-core/blob/main/CONTRIBUTING.md) · [release](https://github.com/oqullcan/wcp-core/blob/main/RELEASE.md)
 - [github](https://github.com/oqullcan/wcp-core) — source
 
 ## use
