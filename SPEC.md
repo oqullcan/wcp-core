@@ -98,8 +98,11 @@ feature is an alias for `alloc`; randomness always comes from the caller when
 
 ## errors
 
-`bad version`, `bad suite`, `bad length`, `bad key`, `crypto`.
-no panic on untrusted input.
+`bad version`, `bad suite`, `bad length`, `bad key`, `bad psk`,
+`bad signature`, `crypto`.
+
+no panic on untrusted input: envelope, key, info and psk lengths are checked
+before they reach hpke.
 
 ## threat model
 
