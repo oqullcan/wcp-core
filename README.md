@@ -101,10 +101,25 @@ wasm uses `--no-default-features --features wasm` and a caller-provided rng.
 
 see `SPEC.md`.
 
-## scope
+## limitations
 
-post-quantum confidentiality and integrity. the library does not hide metadata
-and makes no anonymity claim. see `SECURITY.md`.
+- no independent security audit has been done. trust rests on 0.x
+  dependencies such as `hpke`, `x-wing` and `ml-dsa`.
+- the base standard is `draft-ietf-hpke-pq-04`. the wire format may change
+  with the draft.
+- the hybrid suite is X-Wing draft-06; it is not byte-compatible with
+  rfc 10024.
+- no streaming: a message is held in memory and processed in one aead call.
+  not suitable for large files.
+- no sender authentication in base mode. the `sig` feature is separate and
+  not bound to the envelope.
+- metadata hiding, replay protection, multi-recipient encryption and key file
+  formats are out of scope.
+- `export` does not authenticate the envelope. call `open` first.
+- the default is pq-only; hybrid is optional.
+
+post-quantum confidentiality and integrity only. no anonymity claim. see
+`SECURITY.md`.
 
 ## license
 
