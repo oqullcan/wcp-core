@@ -10,7 +10,7 @@
 
 ## 0.9.0
 
-security hardening from an independent review:
+security hardening from an internal review:
 
 - reject `info`, psk key or psk id longer than `u16::max` before hpke can
   panic on them (`bad length`).
