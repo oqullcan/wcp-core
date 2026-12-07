@@ -10,7 +10,7 @@ categories = ["cryptography", "no-std"]
 documentation = "https://docs.rs/wcp-core"
 repository = "https://github.com/oqullcan/wcp-core"
 readme = "README.md"
-exclude = [".github/", "fuzz/", "tools/"]
+exclude = [".github/", "fuzz/", "tools/", "api.txt"]
 
 [package.metadata.docs.rs]
 all-features = true

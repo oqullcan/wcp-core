@@ -1,0 +1,190 @@
+pub mod wcp_core
+pub use wcp_core::rand_core
+pub mod wcp_core::env
+pub struct wcp_core::env::Envelope<'a>
+impl<'a> wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::ct(&self) -> &'a [u8]
+pub fn wcp_core::env::Envelope<'a>::enc(&self) -> &'a [u8]
+pub fn wcp_core::env::Envelope<'a>::encode(&self) -> alloc::vec::Vec<u8>
+pub fn wcp_core::env::Envelope<'a>::parse(&'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::env::Envelope<'a>::suite(&self) -> u8
+pub fn wcp_core::env::Envelope<'a>::version(&self) -> u8
+impl<'a> core::clone::Clone for wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for wcp_core::env::Envelope<'a>
+impl<'a> core::cmp::PartialEq for wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for wcp_core::env::Envelope<'a>
+impl<'a> core::marker::StructuralPartialEq for wcp_core::env::Envelope<'a>
+pub struct wcp_core::env::Psk<'a>
+impl<'a> wcp_core::env::Psk<'a>
+pub fn wcp_core::env::Psk<'a>::id(&self) -> &'a [u8]
+pub fn wcp_core::env::Psk<'a>::key(&self) -> &'a [u8]
+pub fn wcp_core::env::Psk<'a>::new(&'a [u8], &'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::fmt::Debug for wcp_core::env::Psk<'_>
+pub fn wcp_core::env::Psk<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for wcp_core::env::Psk<'a>
+pub fn wcp_core::env::Psk<'a>::clone(&self) -> Self
+impl<'a> core::marker::Copy for wcp_core::env::Psk<'a>
+pub fn wcp_core::env::export(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::env::export_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::env::info(&[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::info_into(&mut [u8], &[u8], &[u8]) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::env::open(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::open_inout(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::env::open_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::seal(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::seal_inout_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut [u8], &mut [u8], &mut impl rand_core::CryptoRng) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::env::seal_psk(&[u8], &wcp_core::key::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::seal_psk_with_rng(&[u8], &wcp_core::key::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::seal_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub mod wcp_core::err
+#[non_exhaustive] pub enum wcp_core::err::Error
+pub wcp_core::err::Error::BadKey
+pub wcp_core::err::Error::BadLength
+pub wcp_core::err::Error::BadPsk
+pub wcp_core::err::Error::BadSignature
+pub wcp_core::err::Error::BadSuite
+pub wcp_core::err::Error::BadVersion
+pub wcp_core::err::Error::Crypto
+impl core::clone::Clone for wcp_core::err::Error
+pub fn wcp_core::err::Error::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::err::Error
+impl core::cmp::PartialEq for wcp_core::err::Error
+pub fn wcp_core::err::Error::eq(&self, &Self) -> bool
+impl core::convert::From<hpke::HpkeError> for wcp_core::err::Error
+pub fn wcp_core::err::Error::from(hpke::HpkeError) -> Self
+impl core::error::Error for wcp_core::err::Error
+impl core::fmt::Debug for wcp_core::err::Error
+pub fn wcp_core::err::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wcp_core::err::Error
+pub fn wcp_core::err::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wcp_core::err::Error
+impl core::marker::StructuralPartialEq for wcp_core::err::Error
+pub mod wcp_core::key
+pub struct wcp_core::key::KeyPair
+impl wcp_core::key::KeyPair
+pub fn wcp_core::key::KeyPair::from_ikm(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::key::KeyPair::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::key::KeyPair::generate() -> Self
+pub fn wcp_core::key::KeyPair::generate_with_rng(&mut impl rand_core::CryptoRng) -> Self
+pub fn wcp_core::key::KeyPair::private(&self) -> &wcp_core::key::PrivateKey
+pub fn wcp_core::key::KeyPair::public(&self) -> &wcp_core::key::PublicKey
+pub struct wcp_core::key::PrivateKey(_)
+impl wcp_core::key::PrivateKey
+pub fn wcp_core::key::PrivateKey::as_seed(&self) -> &[u8]
+pub fn wcp_core::key::PrivateKey::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::ops::drop::Drop for wcp_core::key::PrivateKey
+pub fn wcp_core::key::PrivateKey::drop(&mut self)
+pub struct wcp_core::key::PublicKey(_)
+impl wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::as_bytes(&self) -> &[u8]
+pub fn wcp_core::key::PublicKey::from_bytes(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::clone::Clone for wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::key::PublicKey
+impl core::cmp::PartialEq for wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wcp_core::key::PublicKey
+#[non_exhaustive] pub enum wcp_core::Error
+pub wcp_core::Error::BadKey
+pub wcp_core::Error::BadLength
+pub wcp_core::Error::BadPsk
+pub wcp_core::Error::BadSignature
+pub wcp_core::Error::BadSuite
+pub wcp_core::Error::BadVersion
+pub wcp_core::Error::Crypto
+impl core::clone::Clone for wcp_core::err::Error
+pub fn wcp_core::err::Error::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::err::Error
+impl core::cmp::PartialEq for wcp_core::err::Error
+pub fn wcp_core::err::Error::eq(&self, &Self) -> bool
+impl core::convert::From<hpke::HpkeError> for wcp_core::err::Error
+pub fn wcp_core::err::Error::from(hpke::HpkeError) -> Self
+impl core::error::Error for wcp_core::err::Error
+impl core::fmt::Debug for wcp_core::err::Error
+pub fn wcp_core::err::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wcp_core::err::Error
+pub fn wcp_core::err::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wcp_core::err::Error
+impl core::marker::StructuralPartialEq for wcp_core::err::Error
+pub struct wcp_core::Envelope<'a>
+impl<'a> wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::ct(&self) -> &'a [u8]
+pub fn wcp_core::env::Envelope<'a>::enc(&self) -> &'a [u8]
+pub fn wcp_core::env::Envelope<'a>::encode(&self) -> alloc::vec::Vec<u8>
+pub fn wcp_core::env::Envelope<'a>::parse(&'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::env::Envelope<'a>::suite(&self) -> u8
+pub fn wcp_core::env::Envelope<'a>::version(&self) -> u8
+impl<'a> core::clone::Clone for wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for wcp_core::env::Envelope<'a>
+impl<'a> core::cmp::PartialEq for wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for wcp_core::env::Envelope<'a>
+pub fn wcp_core::env::Envelope<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for wcp_core::env::Envelope<'a>
+impl<'a> core::marker::StructuralPartialEq for wcp_core::env::Envelope<'a>
+pub struct wcp_core::KeyPair
+impl wcp_core::key::KeyPair
+pub fn wcp_core::key::KeyPair::from_ikm(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::key::KeyPair::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::key::KeyPair::generate() -> Self
+pub fn wcp_core::key::KeyPair::generate_with_rng(&mut impl rand_core::CryptoRng) -> Self
+pub fn wcp_core::key::KeyPair::private(&self) -> &wcp_core::key::PrivateKey
+pub fn wcp_core::key::KeyPair::public(&self) -> &wcp_core::key::PublicKey
+pub struct wcp_core::PrivateKey(_)
+impl wcp_core::key::PrivateKey
+pub fn wcp_core::key::PrivateKey::as_seed(&self) -> &[u8]
+pub fn wcp_core::key::PrivateKey::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::ops::drop::Drop for wcp_core::key::PrivateKey
+pub fn wcp_core::key::PrivateKey::drop(&mut self)
+pub struct wcp_core::Psk<'a>
+impl<'a> wcp_core::env::Psk<'a>
+pub fn wcp_core::env::Psk<'a>::id(&self) -> &'a [u8]
+pub fn wcp_core::env::Psk<'a>::key(&self) -> &'a [u8]
+pub fn wcp_core::env::Psk<'a>::new(&'a [u8], &'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::fmt::Debug for wcp_core::env::Psk<'_>
+pub fn wcp_core::env::Psk<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for wcp_core::env::Psk<'a>
+pub fn wcp_core::env::Psk<'a>::clone(&self) -> Self
+impl<'a> core::marker::Copy for wcp_core::env::Psk<'a>
+pub struct wcp_core::PublicKey(_)
+impl wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::as_bytes(&self) -> &[u8]
+pub fn wcp_core::key::PublicKey::from_bytes(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::clone::Clone for wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::key::PublicKey
+impl core::cmp::PartialEq for wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wcp_core::key::PublicKey
+pub fn wcp_core::key::PublicKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wcp_core::key::PublicKey
+pub const wcp_core::ENC_LEN: usize
+pub const wcp_core::HEADER: [u8; 2]
+pub const wcp_core::HEADER_LEN: usize
+pub const wcp_core::PRIVATE_SEED_LEN: usize
+pub const wcp_core::PUBLIC_LEN: usize
+pub const wcp_core::SUITE: u8
+pub const wcp_core::TAG_LEN: usize
+pub const wcp_core::VERSION: u8
+pub fn wcp_core::export(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::export_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::info(&[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::info_into(&mut [u8], &[u8], &[u8]) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::open(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::open_inout(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::open_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::seal(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::seal_inout_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut [u8], &mut [u8], &mut impl rand_core::CryptoRng) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::seal_psk(&[u8], &wcp_core::key::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::seal_psk_with_rng(&[u8], &wcp_core::key::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::seal_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub type wcp_core::Aead = hpke::aead::aes_gcm::AesGcm128
+pub type wcp_core::Kdf = hpke::kdf::KdfShake128
+pub type wcp_core::Kem = hpke::kem::mlkem::mlkem768::MlKem768

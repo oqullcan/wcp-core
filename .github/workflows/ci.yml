@@ -36,6 +36,15 @@ jobs:
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'
 
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-public-api --locked
+      - run: cargo public-api -ss > api.current
+      - run: diff -u api.txt api.current
+
   semver:
     runs-on: ubuntu-latest
     steps:

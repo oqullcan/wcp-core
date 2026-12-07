@@ -7,6 +7,7 @@
 - lower msrv to 1.89 after verifying `cargo check --all-features` and the
   test suite on 1.89.0 (interop test excluded, its dev-dependency needs a
   newer toolchain).
+- add a public api baseline (`api.txt`) checked in ci.
 
 ## 0.9.0
 
