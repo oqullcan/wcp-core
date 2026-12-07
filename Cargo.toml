@@ -10,7 +10,7 @@ categories = ["cryptography", "no-std"]
 documentation = "https://docs.rs/wcp-core"
 repository = "https://github.com/oqullcan/wcp-core"
 readme = "README.md"
-exclude = [".github/", "fuzz/", "tools/", "api.txt"]
+exclude = [".github/", "fuzz/", "tools/", "api.txt", "interop/"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -28,8 +28,6 @@ harness = false
 [dev-dependencies]
 criterion = "0.8.2"
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
-hpke-rs = { version = "0.8.1", features = ["libcrux-no-sys-rng", "draft-ietf-hpke-pq"] }
-hpke-rs-libcrux = { version = "0.8.1", features = ["draft-ietf-hpke-pq"] }
 serde_json = "1"
 hex = "0.4"
 
@@ -48,3 +46,6 @@ alloc = ["hpke/alloc"]
 wasm = ["alloc"]
 sig = ["alloc", "dep:ml-dsa"]
 hybrid = ["alloc", "hpke/x25519"]
+
+[workspace]
+members = ["interop"]

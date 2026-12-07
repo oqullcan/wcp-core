@@ -12,7 +12,7 @@ impl TestRng {
     }
 }
 
-impl hpke::rand_core::TryRng for TestRng {
+impl wcp_core::rand_core::TryRng for TestRng {
     type Error = core::convert::Infallible;
 
     fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
@@ -36,7 +36,7 @@ impl hpke::rand_core::TryRng for TestRng {
     }
 }
 
-impl hpke::rand_core::TryCryptoRng for TestRng {}
+impl wcp_core::rand_core::TryCryptoRng for TestRng {}
 
 #[test]
 fn hpke_rs_opens_our_envelope() {

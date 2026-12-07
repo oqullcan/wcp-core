@@ -1,0 +1,10 @@
+[package]
+name = "interop"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dev-dependencies]
+wcp-core = { path = "..", features = ["hybrid"] }
+hpke-rs = { version = "0.8.1", features = ["libcrux-no-sys-rng", "draft-ietf-hpke-pq"] }
+hpke-rs-libcrux = { version = "0.8.1", features = ["draft-ietf-hpke-pq"] }

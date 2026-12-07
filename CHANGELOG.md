@@ -1,5 +1,11 @@
 # changelog
 
+## unreleased
+
+- move the hpke-rs interop test to a separate workspace member so the root
+  package tests run on msrv 1.89.
+- ci: run `cargo test` on msrv 1.89 and `cargo test --workspace` on stable.
+
 ## 0.11.0
 
 - add hybrid psk mode: `hybrid::{seal_psk, seal_psk_with_rng, open_psk, export_psk}`.

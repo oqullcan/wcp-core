@@ -24,11 +24,12 @@ and vulnerabilities in upstream dependencies before they are confirmed here.
 ## msrv policy
 
 the minimum supported rust version is 1.89 (edition 2024), verified with
-`cargo check --all-features`. an msrv bump is a minor release and is noted in
-the changelog. patch releases keep the current msrv.
+`cargo check --all-features --all-targets` and `cargo test --all-features`.
+an msrv bump is a minor release and is noted in the changelog. patch releases
+keep the current msrv.
 
-the full test suite needs a newer toolchain because the dev-only `hpke-rs`
-interop dependency does not build on 1.89.
+the hpke-rs interop test lives in a separate workspace member because that
+dependency needs a newer toolchain.
 
 ## dependency updates
 
