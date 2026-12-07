@@ -1,5 +1,13 @@
 # changelog
 
+## unreleased
+
+- move the psk and inout paths to shared generic helpers in `env.rs`
+  (internal refactor, no public api change; verified with
+  `cargo +nightly public-api -ss --all-features | diff -u api.txt -`).
+- document `from_ikm` guidance per suite: 64 bytes for suite 1, 32 bytes
+  for suite 2, following each private seed length.
+
 ## 0.11.2
 
 - add psk and hybrid examples.
