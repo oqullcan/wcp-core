@@ -1,8 +1,7 @@
 use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
 
 use crate::{
-    Aead, ENC_LEN, Error, HEADER, HEADER_LEN, Kdf, Kem, PrivateKey, PublicKey, SUITE, TAG_LEN,
-    VERSION,
+    Aead, ENC_LEN, Error, HEADER_LEN, Kdf, Kem, PrivateKey, PublicKey, SUITE, TAG_LEN, VERSION,
 };
 
 #[cfg(feature = "alloc")]
@@ -155,31 +154,38 @@ pub(crate) fn frame(suite: u8, enc: &[u8], ct: &[u8]) -> Vec<u8> {
     out
 }
 
+fn enc_len<K: KemTrait>() -> usize {
+    use hpke::hybrid_array::typenum::Unsigned;
+    <<K::EncappedKey as Serializable>::OutputSize as Unsigned>::USIZE
+}
+
 /// seal into a caller-provided buffer, without allocating.
-pub fn seal_inout_with_rng(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn seal_inout_base<K: KemTrait>(
+    suite: u8,
     info: &[u8],
-    pk: &PublicKey,
+    pk: &K::PublicKey,
     pt: &[u8],
     aad: &[u8],
     aad_buf: &mut [u8],
     out: &mut [u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<usize, Error> {
-    let needed = HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN;
     check_info(info)?;
+    let enc_len = enc_len::<K>();
+    let needed = HEADER_LEN + enc_len + pt.len() + TAG_LEN;
     if out.len() < needed {
         return Err(Error::BadLength);
     }
-    let full = fill_aad(aad_buf, SUITE, aad)?;
-    let pk = pk.hpke()?;
+    let full = fill_aad(aad_buf, suite, aad)?;
     let (enc, mut ctx) =
-        hpke::setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Base, &pk, info, rng)?;
+        hpke::setup_sender_with_rng::<Aead, Kdf, K>(&OpModeS::Base, pk, info, rng)?;
 
-    out[..HEADER_LEN].copy_from_slice(&HEADER);
+    out[..HEADER_LEN].copy_from_slice(&header(suite));
     let enc_bytes = enc.to_bytes();
-    out[HEADER_LEN..HEADER_LEN + ENC_LEN].copy_from_slice(enc_bytes.as_slice());
+    out[HEADER_LEN..HEADER_LEN + enc_len].copy_from_slice(enc_bytes.as_slice());
 
-    let body = HEADER_LEN + ENC_LEN;
+    let body = HEADER_LEN + enc_len;
     let buffer = hpke::inout::InOutBuf::new(pt, &mut out[body..body + pt.len()])
         .map_err(|_| Error::BadLength)?;
     let tag = ctx.seal_inout_detached(buffer, full)?;
@@ -191,28 +197,28 @@ pub fn seal_inout_with_rng(
 /// open into a caller-provided buffer, without allocating.
 ///
 /// on error, `out` is left in an unspecified state and must not be used.
-pub fn open_inout(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn open_inout_base<K: KemTrait>(
+    suite: u8,
     info: &[u8],
-    sk: &PrivateKey,
-    bytes: &[u8],
+    sk: &K::PrivateKey,
+    env: &Envelope<'_>,
     aad: &[u8],
     aad_buf: &mut [u8],
     out: &mut [u8],
 ) -> Result<usize, Error> {
-    let env = Envelope::parse(bytes)?;
     check_info(info)?;
-    if env.suite() != SUITE {
+    if env.suite() != suite {
         return Err(Error::BadSuite);
     }
     if env.ct().len() < TAG_LEN || out.len() < env.ct().len() - TAG_LEN {
         return Err(Error::BadLength);
     }
-    let full = fill_aad(aad_buf, SUITE, aad)?;
+    let full = fill_aad(aad_buf, suite, aad)?;
     let (body, tag_bytes) = env.ct().split_at(env.ct().len() - TAG_LEN);
     let tag = <hpke::aead::AeadTag<Aead> as Deserializable>::from_bytes(tag_bytes)?;
-    let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc())?;
-    let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Base, &sk, &enc, info)?;
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
+    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     let buffer =
         hpke::inout::InOutBuf::new(body, &mut out[..body.len()]).map_err(|_| Error::BadLength)?;
     ctx.open_inout_detached(buffer, full, &tag)?;
@@ -281,6 +287,114 @@ pub(crate) fn export_base<K: KemTrait>(
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     Ok(recv.export(ctx, out)?)
+}
+
+#[cfg(feature = "alloc")]
+fn psk_bundle<'a>(psk: &Psk<'a>) -> Result<hpke::PskBundle<'a>, Error> {
+    hpke::PskBundle::new(psk.key, psk.id).map_err(|_| Error::BadPsk)
+}
+
+#[cfg(feature = "alloc")]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn seal_psk_base<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    pk: &K::PublicKey,
+    psk: &Psk<'_>,
+    pt: &[u8],
+    aad: &[u8],
+    rng: &mut impl hpke::rand_core::CryptoRng,
+) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
+    let bundle = psk_bundle(psk)?;
+    let (enc, mut ctx) =
+        hpke::setup_sender_with_rng::<Aead, Kdf, K>(&OpModeS::Psk(bundle), pk, info, rng)?;
+    let ct = ctx.seal(pt, &full_aad(suite, aad))?;
+    Ok(frame(suite, enc.to_bytes().as_slice(), &ct))
+}
+
+#[cfg(feature = "std")]
+pub(crate) fn seal_psk_base_sys<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    pk: &K::PublicKey,
+    psk: &Psk<'_>,
+    pt: &[u8],
+    aad: &[u8],
+) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
+    let bundle = psk_bundle(psk)?;
+    let (enc, mut ctx) = hpke::setup_sender::<Aead, Kdf, K>(&OpModeS::Psk(bundle), pk, info)?;
+    let ct = ctx.seal(pt, &full_aad(suite, aad))?;
+    Ok(frame(suite, enc.to_bytes().as_slice(), &ct))
+}
+
+#[cfg(feature = "alloc")]
+pub(crate) fn open_psk_base<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    sk: &K::PrivateKey,
+    psk: &Psk<'_>,
+    env: &Envelope<'_>,
+    aad: &[u8],
+) -> Result<Vec<u8>, Error> {
+    check_info(info)?;
+    if env.suite() != suite {
+        return Err(Error::BadSuite);
+    }
+    let bundle = psk_bundle(psk)?;
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
+    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Psk(bundle), sk, &enc, info)?;
+    Ok(ctx.open(env.ct(), &full_aad(suite, aad))?)
+}
+
+#[cfg(feature = "alloc")]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn export_psk_base<K: KemTrait>(
+    suite: u8,
+    info: &[u8],
+    sk: &K::PrivateKey,
+    psk: &Psk<'_>,
+    env: &Envelope<'_>,
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    check_info(info)?;
+    if env.suite() != suite {
+        return Err(Error::BadSuite);
+    }
+    let bundle = psk_bundle(psk)?;
+    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
+    let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Psk(bundle), sk, &enc, info)?;
+    Ok(recv.export(ctx, out)?)
+}
+
+/// seal into a caller-provided buffer, without allocating.
+pub fn seal_inout_with_rng(
+    info: &[u8],
+    pk: &PublicKey,
+    pt: &[u8],
+    aad: &[u8],
+    aad_buf: &mut [u8],
+    out: &mut [u8],
+    rng: &mut impl hpke::rand_core::CryptoRng,
+) -> Result<usize, Error> {
+    seal_inout_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, aad_buf, out, rng)
+}
+
+/// open into a caller-provided buffer, without allocating.
+///
+/// on error, `out` is left in an unspecified state and must not be used.
+pub fn open_inout(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    aad: &[u8],
+    aad_buf: &mut [u8],
+    out: &mut [u8],
+) -> Result<usize, Error> {
+    let env = Envelope::parse(bytes)?;
+    open_inout_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad, aad_buf, out)
 }
 
 /// seal with caller-provided randomness.
@@ -354,11 +468,6 @@ impl core::fmt::Debug for Psk<'_> {
     }
 }
 
-#[cfg(feature = "alloc")]
-fn psk_bundle<'a>(psk: &'a Psk<'a>) -> Result<hpke::PskBundle<'a>, Error> {
-    hpke::PskBundle::new(psk.key, psk.id).map_err(|_| Error::BadPsk)
-}
-
 /// seal with a pre-shared key and caller-provided randomness.
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
@@ -370,13 +479,7 @@ pub fn seal_psk_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
-    check_info(info)?;
-    let bundle = psk_bundle(psk)?;
-    let pk = pk.hpke()?;
-    let (enc, mut ctx) =
-        hpke::setup_sender_with_rng::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info, rng)?;
-    let ct = ctx.seal(pt, &full_aad(SUITE, aad))?;
-    Ok(frame(SUITE, enc.to_bytes().as_slice(), &ct))
+    seal_psk_base::<Kem>(SUITE, info, &pk.hpke()?, psk, pt, aad, rng)
 }
 
 /// seal with a pre-shared key and system randomness.
@@ -389,12 +492,7 @@ pub fn seal_psk(
     pt: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    check_info(info)?;
-    let bundle = psk_bundle(psk)?;
-    let pk = pk.hpke()?;
-    let (enc, mut ctx) = hpke::setup_sender::<Aead, Kdf, Kem>(&OpModeS::Psk(bundle), &pk, info)?;
-    let ct = ctx.seal(pt, &full_aad(SUITE, aad))?;
-    Ok(frame(SUITE, enc.to_bytes().as_slice(), &ct))
+    seal_psk_base_sys::<Kem>(SUITE, info, &pk.hpke()?, psk, pt, aad)
 }
 
 /// open a psk envelope.
@@ -407,16 +505,8 @@ pub fn open_psk(
     bytes: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    check_info(info)?;
-    let bundle = psk_bundle(psk)?;
     let env = Envelope::parse(bytes)?;
-    if env.suite() != SUITE {
-        return Err(Error::BadSuite);
-    }
-    let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc())?;
-    let mut ctx = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Psk(bundle), &sk, &enc, info)?;
-    Ok(ctx.open(env.ct(), &full_aad(SUITE, aad))?)
+    open_psk_base::<Kem>(SUITE, info, &sk.hpke()?, psk, &env, aad)
 }
 
 /// export a secret from a base-mode envelope.
@@ -448,14 +538,6 @@ pub fn export_psk(
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {
-    check_info(info)?;
-    let bundle = psk_bundle(psk)?;
     let env = Envelope::parse(bytes)?;
-    if env.suite() != SUITE {
-        return Err(Error::BadSuite);
-    }
-    let sk = sk.hpke()?;
-    let enc = <<Kem as KemTrait>::EncappedKey as Deserializable>::from_bytes(env.enc())?;
-    let recv = hpke::setup_receiver::<Aead, Kdf, Kem>(&OpModeR::Psk(bundle), &sk, &enc, info)?;
-    Ok(recv.export(ctx, out)?)
+    export_psk_base::<Kem>(SUITE, info, &sk.hpke()?, psk, &env, ctx, out)
 }
