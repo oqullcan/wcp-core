@@ -42,7 +42,7 @@
 - publish crate metadata and docs.rs build
 - add release checklist and yank policy — done
 - add api guardrails (semver-checks, public-api baseline, Send + Sync asserts)
-- rename `info`/`write_info` and `PrivateKey::as_bytes` before freezing
+- rename `info`/`write_info` and `PrivateKey::as_bytes` before freezing — done (0.8.0)
 - add `#[cfg_attr(docsrs, doc(cfg(...)))]` feature annotations
 - keep github in the workflow: push to origin, never force-push
 

@@ -18,7 +18,7 @@ pub const SUITE: u8 = 2;
 pub const PUBLIC_LEN: usize = 1216;
 
 /// private seed length in bytes.
-pub const PRIVATE_LEN: usize = 32;
+pub const PRIVATE_SEED_LEN: usize = 32;
 
 /// encapsulated key length in bytes.
 pub const ENC_LEN: usize = 1120;
@@ -37,7 +37,7 @@ pub type Kem = hpke::kem::XWingRejectNonContrib;
 pub struct PublicKey([u8; PUBLIC_LEN]);
 
 /// private seed.
-pub struct PrivateKey([u8; PRIVATE_LEN]);
+pub struct PrivateKey([u8; PRIVATE_SEED_LEN]);
 
 impl Drop for PrivateKey {
     fn drop(&mut self) {
@@ -72,10 +72,10 @@ impl PublicKey {
 impl PrivateKey {
     /// parse a private seed.
     pub fn from_seed(seed: &[u8]) -> Result<Self, Error> {
-        if seed.len() != PRIVATE_LEN {
+        if seed.len() != PRIVATE_SEED_LEN {
             return Err(Error::BadLength);
         }
-        let mut out = [0u8; PRIVATE_LEN];
+        let mut out = [0u8; PRIVATE_SEED_LEN];
         out.copy_from_slice(seed);
         let check = <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(&out);
         let key = Self(out);
@@ -85,7 +85,7 @@ impl PrivateKey {
     }
 
     /// raw seed.
-    pub fn as_bytes(&self) -> &[u8] {
+    pub fn as_seed(&self) -> &[u8] {
         &self.0
     }
 
@@ -149,7 +149,7 @@ impl KeyPair {
 
     fn from_hpke(sk: <Kem as KemTrait>::PrivateKey, pk: <Kem as KemTrait>::PublicKey) -> Self {
         let mut sk_bytes = sk.to_bytes();
-        let mut seed = [0u8; PRIVATE_LEN];
+        let mut seed = [0u8; PRIVATE_SEED_LEN];
         let mut key = [0u8; PUBLIC_LEN];
         seed.copy_from_slice(sk_bytes.as_slice());
         key.copy_from_slice(pk.to_bytes().as_slice());

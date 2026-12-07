@@ -1,6 +1,6 @@
 use hpke_rs::{Hpke, HpkePrivateKey, Mode, hpke_types::*};
 use hpke_rs_libcrux::HpkeLibcrux;
-use wcp_core::{KeyPair, open_inout, seal_inout, write_info};
+use wcp_core::{KeyPair, info_into, open_inout, seal_inout_with_rng};
 
 struct TestRng {
     state: u8,
@@ -42,14 +42,14 @@ impl hpke::rand_core::TryCryptoRng for TestRng {}
 fn hpke_rs_opens_our_envelope() {
     let kp = KeyPair::from_ikm(&[0x21; 32]);
     let mut info_buf = [0u8; 32];
-    let ilen = write_info(&mut info_buf, b"app", b"ctx").unwrap();
+    let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let info = &info_buf[..ilen];
 
     let pt = b"hello";
     let mut aad_buf = [0u8; 5];
     let mut env = [0u8; 2 + 1088 + 5 + 16];
     let mut rng = TestRng::new();
-    let n = seal_inout(
+    let n = seal_inout_with_rng(
         info,
         kp.public(),
         pt,
@@ -67,7 +67,7 @@ fn hpke_rs_opens_our_envelope() {
         AeadAlgorithm::Aes128Gcm,
     );
 
-    let sk = HpkePrivateKey::from(kp.private().as_bytes().to_vec());
+    let sk = HpkePrivateKey::from(kp.private().as_seed().to_vec());
     let mut full_aad = vec![1u8, 1];
     full_aad.extend_from_slice(b"aad");
     let out = hpke

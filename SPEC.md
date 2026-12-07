@@ -82,15 +82,15 @@ migration and must be requested explicitly. the default remains pure ml-kem.
 
 ## signatures
 
-the optional `sig` feature exposes ml-dsa-65 (fips 204): `SigKeyPair`,
+the optional `sig` feature exposes ml-dsa-65 (fips 204): `KeyPair`,
 `sign` and `verify`. it is off by default and independent of the envelope.
 use it to authenticate senders outside the envelope.
 
 ## no alloc
 
-`seal_inout` and `open_inout` perform the same operations with caller-provided
+`seal_inout_with_rng` and `open_inout` perform the same operations with caller-provided
 buffers. `aad_buf` must be exactly `2 + len(aad)` bytes and receives the header
-prefix. `write_info` builds `info` into a caller-provided buffer. the wasm
+prefix. `info_into` builds `info` into a caller-provided buffer. the wasm
 feature is an alias for `alloc`; randomness always comes from the caller when
 `getrandom` is disabled.
 

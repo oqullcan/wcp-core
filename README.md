@@ -58,13 +58,13 @@ interop; the default path stays pure ml-kem.
 
 ## signatures
 
-with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::SigKeyPair`,
+with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::KeyPair`,
 `sign` and `verify`. it is off by default.
 
 ## no alloc
 
-with `--no-default-features`, use `seal_inout` and `open_inout`. the caller
-provides the output buffer, an aad scratch buffer and an rng. `write_info`
+with `--no-default-features`, use `seal_inout_with_rng` and `open_inout`. the caller
+provides the output buffer, an aad scratch buffer and an rng. `info_into`
 builds hpke info without allocating. see `examples/inout.rs`.
 
 wasm uses `--no-default-features --features wasm` and a caller-provided rng.

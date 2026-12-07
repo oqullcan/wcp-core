@@ -110,7 +110,7 @@ fn tampered_and_wrong_key() {
 #[test]
 fn keys() {
     let a = KeyPair::from_ikm(&[5; 32]);
-    let b = KeyPair::from_seed(a.private().as_bytes()).unwrap();
+    let b = KeyPair::from_seed(a.private().as_seed()).unwrap();
     assert_eq!(a.public(), b.public());
 
     assert_eq!(PublicKey::from_bytes(&[0; 10]), Err(Error::BadLength));
@@ -135,7 +135,7 @@ fn fixed_vector() {
         let line = data.lines().find(|l| l.starts_with(k)).unwrap();
         hex::decode(&line[k.len()..]).unwrap()
     };
-    assert_eq!(kp.private().as_bytes(), field("SK="));
+    assert_eq!(kp.private().as_seed(), field("SK="));
     assert_eq!(kp.public().as_bytes(), field("PK="));
     assert_eq!(inf, field("INFO="));
     assert_eq!(env, field("ENV="));

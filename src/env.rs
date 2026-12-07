@@ -65,6 +65,7 @@ impl<'a> Envelope<'a> {
 
     /// encode to bytes.
     #[cfg(feature = "alloc")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(HEADER_LEN + self.enc.len() + self.ct.len());
         out.push(self.version);
@@ -80,7 +81,7 @@ pub(crate) fn header(suite: u8) -> [u8; HEADER_LEN] {
 }
 
 /// write hpke info into a caller-provided buffer.
-pub fn write_info(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
+pub fn info_into(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
     let len = 2 + prefix.len() + context.len();
     if buf.len() < len || prefix.len() > u16::MAX as usize {
         return Err(Error::BadLength);
@@ -95,12 +96,13 @@ pub fn write_info(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize
 ///
 /// returns `bad length` if the prefix is longer than `u16::max`.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn info(prefix: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
     if prefix.len() > u16::MAX as usize {
         return Err(Error::BadLength);
     }
     let mut out = alloc::vec![0u8; 2 + prefix.len() + context.len()];
-    let n = write_info(&mut out, prefix, context)?;
+    let n = info_into(&mut out, prefix, context)?;
     out.truncate(n);
     Ok(out)
 }
@@ -132,7 +134,7 @@ pub(crate) fn frame(suite: u8, enc: &[u8], ct: &[u8]) -> Vec<u8> {
 }
 
 /// seal into a caller-provided buffer, without allocating.
-pub fn seal_inout(
+pub fn seal_inout_with_rng(
     info: &[u8],
     pk: &PublicKey,
     pt: &[u8],
@@ -253,6 +255,7 @@ pub(crate) fn export_base<K: KemTrait>(
 
 /// seal with caller-provided randomness.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn seal_with_rng(
     info: &[u8],
     pk: &PublicKey,
@@ -265,12 +268,14 @@ pub fn seal_with_rng(
 
 /// seal with system randomness.
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     seal_base_sys::<Kem>(SUITE, info, &pk.hpke()?, pt, aad)
 }
 
 /// open an envelope.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
     open_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad)
@@ -320,6 +325,7 @@ fn psk_bundle<'a>(psk: &'a Psk<'a>) -> Result<hpke::PskBundle<'a>, Error> {
 
 /// seal with a pre-shared key and caller-provided randomness.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn seal_psk_with_rng(
     info: &[u8],
     pk: &PublicKey,
@@ -338,6 +344,7 @@ pub fn seal_psk_with_rng(
 
 /// seal with a pre-shared key and system randomness.
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn seal_psk(
     info: &[u8],
     pk: &PublicKey,
@@ -354,6 +361,7 @@ pub fn seal_psk(
 
 /// open a psk envelope.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn open_psk(
     info: &[u8],
     sk: &PrivateKey,

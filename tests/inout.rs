@@ -2,7 +2,8 @@
 
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
 use wcp_core::{
-    ENC_LEN, Error, HEADER_LEN, KeyPair, TAG_LEN, open, open_inout, seal, seal_inout, write_info,
+    ENC_LEN, Error, HEADER_LEN, KeyPair, TAG_LEN, info_into, open, open_inout, seal,
+    seal_inout_with_rng,
 };
 
 struct Fixed {
@@ -46,7 +47,7 @@ impl TryCryptoRng for Fixed {}
 fn roundtrip_and_alloc_interop() {
     let kp = KeyPair::from_ikm(&[0x33; 32]);
     let mut info_buf = [0u8; 64];
-    let ilen = write_info(&mut info_buf, b"app", b"ctx").unwrap();
+    let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let inf = &info_buf[..ilen];
 
     let pt = b"payload";
@@ -54,7 +55,7 @@ fn roundtrip_and_alloc_interop() {
     let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN];
     let mut rng = Fixed::new(vec![0x44; 32]);
 
-    let n = seal_inout(
+    let n = seal_inout_with_rng(
         inf,
         kp.public(),
         pt,
@@ -104,7 +105,7 @@ fn buffer_errors() {
     let mut rng = Fixed::new(vec![0x66; 32]);
 
     assert_eq!(
-        seal_inout(
+        seal_inout_with_rng(
             &inf,
             kp.public(),
             b"x",
@@ -116,7 +117,7 @@ fn buffer_errors() {
         Err(Error::BadLength)
     );
     assert_eq!(
-        seal_inout(
+        seal_inout_with_rng(
             &inf,
             kp.public(),
             b"x",
@@ -127,7 +128,7 @@ fn buffer_errors() {
         ),
         Err(Error::BadLength)
     );
-    assert_eq!(write_info(&mut [0u8; 2], b"a", b"b"), Err(Error::BadLength));
+    assert_eq!(info_into(&mut [0u8; 2], b"a", b"b"), Err(Error::BadLength));
 }
 
 #[test]
@@ -138,7 +139,7 @@ fn tampered_tag() {
     let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + 1 + TAG_LEN];
     let mut rng = Fixed::new(vec![0x88; 32]);
 
-    seal_inout(
+    seal_inout_with_rng(
         &inf,
         kp.public(),
         b"x",

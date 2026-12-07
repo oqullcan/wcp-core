@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -14,6 +14,7 @@ exclude = [".github/", "fuzz/", "tools/"]
 
 [package.metadata.docs.rs]
 all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
 hpke = { version = "0.15.2", default-features = false, features = ["mlkem", "aes"] }
