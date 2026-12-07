@@ -29,6 +29,16 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo test --features hybrid
         if: matrix.toolchain == 'stable'
+      - run: cargo run --example basic
+        if: matrix.toolchain == 'stable'
+      - run: cargo run --example context
+        if: matrix.toolchain == 'stable'
+      - run: cargo run --example psk
+        if: matrix.toolchain == 'stable'
+      - run: cargo run --example inout
+        if: matrix.toolchain == 'stable'
+      - run: cargo run --example hybrid --features hybrid
+        if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features
         if: matrix.toolchain == 'stable'
       - run: cargo test --no-default-features

@@ -33,7 +33,8 @@ impl TryRng for Fixed {
 impl TryCryptoRng for Fixed {}
 
 fn main() {
-    let keys = KeyPair::from_ikm(b"example seed").unwrap();
+    // demo only: fixed ikm, never use this for real keys
+    let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
     let mut info_buf = [0u8; 32];
     let ilen = info_into(&mut info_buf, b"app", b"record").unwrap();
 

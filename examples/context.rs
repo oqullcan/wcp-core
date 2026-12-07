@@ -1,7 +1,8 @@
 use wcp_core::{KeyPair, info, open, seal};
 
 fn main() {
-    let keys = KeyPair::from_ikm(b"fixed seed for demo").unwrap();
+    // demo only: fixed ikm, never use this for real keys
+    let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
     let ctx = info(b"myapp/orders", b"order-42").unwrap();
 
     let env = seal(&ctx, keys.public(), b"payload", b"version=1").unwrap();
