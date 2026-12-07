@@ -126,7 +126,7 @@ impl KeyPair {
     /// derive a key pair from input keying material.
     ///
     /// `ikm` must be at least 32 bytes. use a uniformly random input of at
-    /// least 32 bytes for real keys.
+    /// least 32 bytes for real keys, the x-wing private seed length.
     pub fn from_ikm(ikm: &[u8]) -> Result<Self, Error> {
         if ikm.len() < 32 {
             return Err(Error::BadLength);

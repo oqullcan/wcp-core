@@ -31,7 +31,8 @@ checked.
 
 lengths are checked before parsing. malformed keys return `bad key`.
 `KeyPair::from_ikm` requires at least 32 bytes and returns `bad length`
-otherwise.
+otherwise. use uniformly random ikm at least as long as the private seed:
+64 bytes for suite 1, 32 bytes for suite 2.
 
 ## context and aad
 
