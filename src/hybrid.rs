@@ -29,7 +29,7 @@ pub const ENC_LEN: usize = 1120;
 /// kem id `0x647a`). this is not rfc 10024's X25519MLKEM768 combiner, though
 /// both combine x25519 with ml-kem-768.
 ///
-/// the variant that rejects non-contributory x25519 input is used.
+/// the variant that rejects non-contributory input is used.
 pub type Kem = hpke::kem::XWingRejectNonContrib;
 
 /// public key.

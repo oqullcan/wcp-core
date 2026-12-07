@@ -1,3 +1,0 @@
-# optional non-default hybrid suite: x25519 + ml-kem-768.
-# classical component is intentional and transitional, see SPEC.md.
-src/hybrid.rs
