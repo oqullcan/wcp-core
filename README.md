@@ -22,6 +22,33 @@ rng and buffers; call `seal` and `open` on byte slices.
 
 additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
 
+## performance
+
+indicative medians from one linux x86_64 machine, release profile, criterion
+`--quick`. numbers change with hardware, rust version and system load.
+
+default suite (ml-kem-768 + shake128 + aes-gcm-128):
+
+| operation | median |
+| --- | --- |
+| `keypair_from_ikm` | ~69 µs |
+| `seal_with_rng` | ~85 µs |
+| `open` | ~178 µs |
+| `export` | ~178 µs |
+| `parse` | ~7.5 ns |
+| `seal_inout_with_rng` | ~85 µs |
+| `open_inout` | ~178 µs |
+
+hybrid suite (x-wing): `keypair_from_ikm` ~198 µs, `seal_with_rng` ~160 µs,
+`open` ~356 µs.
+
+reproduce:
+
+```sh
+cargo bench --bench envelope -- --quick
+cargo bench --bench envelope --features hybrid -- --quick
+```
+
 ## docs
 
 - `SPEC.md` — wire format and threat model

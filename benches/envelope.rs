@@ -52,7 +52,7 @@ impl TryRng for Fixed {
 
 impl TryCryptoRng for Fixed {}
 
-const IKM: &[u8] = b"bench ikm";
+const IKM: &[u8] = b"bench ikm bench ikm bench ikm 0123";
 const PAYLOAD: &[u8] = b"the quick brown fox jumps over the lazy dog";
 const AAD: &[u8] = b"bench aad";
 const EXPORT_CTX: &[u8] = b"bench export";
