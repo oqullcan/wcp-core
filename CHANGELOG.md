@@ -2,11 +2,8 @@
 
 ## unreleased
 
-- move the psk and inout paths to shared generic helpers in `env.rs`
-  (internal refactor, no public api change; verified with
-  `cargo +nightly public-api -ss --all-features | diff -u api.txt -`).
-- document `from_ikm` guidance per suite: 64 bytes for suite 1, 32 bytes
-  for suite 2, following each private seed length.
+- fix the `context` and `inout` examples, which used ikm shorter than 32
+  bytes and panicked since 0.10.0. ci now runs every example.
 
 ## 0.11.2
 
@@ -22,6 +19,11 @@
 - benchmark `private_from_seed` and document that `open`/`export` expand the
   seed on every call (about 70 µs); the expanded key is not kept resident.
 - ci: cache the cargo-public-api install and use a single nightly toolchain.
+- move the psk and inout paths to shared generic helpers in `env.rs`
+  (internal refactor, no public api change; verified with
+  `cargo +nightly public-api -ss --all-features | diff -u api.txt -`).
+- document `from_ikm` guidance per suite: 64 bytes for suite 1, 32 bytes
+  for suite 2, following each private seed length.
 
 ## 0.11.0
 
