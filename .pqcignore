@@ -1,0 +1,3 @@
+# generated dependency metadata, not crypto usage.
+# it lists every dependency, including x25519-dalek via the optional hybrid suite.
+supply-chain/config.toml
