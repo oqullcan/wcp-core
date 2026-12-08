@@ -55,6 +55,10 @@ impl KeyPair {
     /// sign a message.
     ///
     /// equivalent to `sign_with_context(msg, b"")`.
+    ///
+    /// # Panics
+    /// Panics if ml-dsa cannot produce a signature. this is not expected
+    /// with an empty context.
     pub fn sign(&self, msg: &[u8]) -> Vec<u8> {
         self.sign_with_context(msg, b"").expect("empty context")
     }
@@ -122,7 +126,7 @@ pub fn verify_with_context(
     let pk_bytes =
         ml_dsa::EncodedVerifyingKey::<MlDsa65>::try_from(public).map_err(|_| Error::BadKey)?;
     let pk = VerifyingKey::<MlDsa65>::decode(&pk_bytes);
-    let sig = Signature::<MlDsa65>::try_from(sig).map_err(|_| Error::BadLength)?;
+    let sig = Signature::<MlDsa65>::try_from(sig).map_err(|_| Error::BadSignature)?;
     if pk.verify_with_context(msg, context, &sig) {
         Ok(())
     } else {
