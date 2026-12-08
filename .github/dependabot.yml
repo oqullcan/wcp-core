@@ -6,6 +6,21 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # keep crypto updates in one PR, separate from the rest, because they
+      # can change the kat vectors
+      crypto:
+        patterns:
+          - "hpke*"
+          - "ml-kem*"
+          - "x-wing*"
+          - "ml-dsa*"
+          - "zeroize*"
+          - "sha3*"
+          - "shake*"
+          - "turboshake*"
+          - "aes*"
+          - "rand_core*"
+          - "getrandom*"
       cargo-minor-patch:
         patterns:
           - "*"

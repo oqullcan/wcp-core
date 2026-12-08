@@ -39,6 +39,8 @@ pull request without a matching changelog entry.
 - stay at the latest compatible versions.
 - every hpke or ml-kem bump is reviewed against its changelog, then the full
   suite and kat vectors are rerun.
+- crypto dependency updates arrive as a single dependabot pr and must pass
+  `cargo test --workspace --all-features` before merging.
 - keep `cargo deny check` and `cargo audit` clean.
 
 ## security reports

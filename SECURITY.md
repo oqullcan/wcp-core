@@ -31,6 +31,12 @@ keep the current msrv.
 the hpke-rs interop test lives in a separate workspace member because that
 dependency needs a newer toolchain.
 
+## supply chain
+
+`cargo vet` runs in ci. its exemptions are **not audits**: they record trusted
+versions, not reviewed code. see `supply-chain/README.md` for the critical
+crates and the process to replace exemptions with imported audits.
+
 ## dependency updates
 
 - dependencies stay at the latest compatible versions.
