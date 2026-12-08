@@ -17,7 +17,7 @@ rng and buffers; call `seal` and `open` on byte slices.
 | kdf | shake128 |
 | aead | aes-gcm-128 |
 | hpke | rfc 9180 + draft-ietf-hpke-pq-04 |
-| classical defaults | none |
+| classical defaults | none used (x-wing is a transitive dep of hpke) |
 | hybrid | optional, non-default feature |
 
 additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
@@ -77,9 +77,9 @@ let plain = open(&ctx, keys.private(), &env, b"aad").unwrap();
 assert_eq!(plain, b"payload");
 ```
 
-keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`,
-or rebuilt from a seed with `KeyPair::from_seed`. private seeds are zeroized
-on drop.
+keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`
+(64 recommended for suite 1, 32 for suite 2), or rebuilt from a seed with
+`KeyPair::from_seed`. private seeds are zeroized on drop.
 
 ## psk mode
 
@@ -112,6 +112,7 @@ provides the output buffer, an aad scratch buffer and an rng. `info_into`
 builds hpke info without allocating. see [the inout example](https://github.com/oqullcan/wcp-core/blob/main/examples/inout.rs).
 
 wasm uses `--no-default-features --features wasm` and a caller-provided rng.
+the default `std` features do not build for `wasm32-unknown-unknown`.
 
 ## wire format
 
@@ -152,6 +153,9 @@ do not use it for:
   independent source.
 - `export` does not authenticate the envelope. call `open` first.
 - the default is pq-only; hybrid is optional.
+- no forward secrecy: a compromised recipient seed decrypts past envelopes.
+- the kem is post-quantum; the symmetric layer (aes-gcm-128, shake128) is
+  128-bit classical security.
 
 post-quantum confidentiality and integrity only. no anonymity claim. see the
 [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).

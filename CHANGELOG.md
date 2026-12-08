@@ -5,6 +5,13 @@
 - release workflow: retry the ci lookup, fail closed on registry errors,
   and require an annotated tag.
 - signed example: use the fips 204 context string for the label.
+- `open_inout`: zero the output buffer when opening fails.
+- breaking: `Psk::new` rejects an empty key; use the base api for base mode.
+- breaking: `hybrid::Kem` is no longer public.
+- `sig`: malformed signatures return `bad signature`; document the `sign`
+  panic.
+- docs: export does not validate mode or psk, no forward secrecy, symmetric
+  security level, and stale spec statements fixed.
 
 ## 0.12.0
 

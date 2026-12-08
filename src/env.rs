@@ -574,6 +574,9 @@ pub fn seal_with_rng(
 
 /// seal with system randomness.
 ///
+/// # Panics
+/// Panics if the system rng fails.
+///
 /// # Examples
 ///
 /// ```
@@ -708,6 +711,9 @@ pub fn seal_psk_with_rng(
 }
 
 /// seal with a pre-shared key and system randomness.
+///
+/// # Panics
+/// Panics if the system rng fails.
 ///
 /// # Examples
 ///

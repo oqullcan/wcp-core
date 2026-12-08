@@ -53,7 +53,8 @@ aad  = version | suite | caller_aad
 ```
 
 `info` binds the application and use case. `aad` binds the header, so tampering
-with version or suite breaks decryption.
+with version or suite breaks decryption. `info` is capped at `u16::max` bytes
+by policy, even though hpke itself accepts longer values.
 
 ## operations
 
@@ -63,7 +64,10 @@ with version or suite breaks decryption.
 
 `export` does not authenticate the envelope: it ignores the ciphertext and
 tag, so a tampered envelope or wrong key yields a different secret instead of
-an error. call `open` first when authenticity matters.
+an error. it also does not validate the envelope's mode or psk, so exporting a
+psk envelope in base mode (or with the wrong psk) succeeds with a different
+secret. call `open` first when authenticity matters, and never use export as
+a substitute for it.
 
 base mode gives no sender authentication.
 
@@ -144,8 +148,12 @@ before they reach hpke.
 ## threat model
 
 provides confidentiality, integrity and post-quantum kem resistance.
+the kem is post-quantum; the symmetric layer is aes-gcm-128 and shake128,
+i.e. 128-bit classical security.
 does not hide metadata, does not provide anonymity, and does not authenticate
 the sender. traffic analysis and replay handling belong to the caller.
+no forward secrecy: compromise of the recipient private seed decrypts every
+previously recorded envelope for that key.
 
 ## design notes
 
@@ -162,7 +170,7 @@ x25519mlkem768 hybrid where a transition is needed.
 this library takes the explicit-label and authenticated-header ideas. the
 header is bound into the aead aad, so a separate hmac is not duplicated.
 classic asymmetric crypto stays out of the default path; hybrid support is
-planned as a non-default option.
+available as a non-default option (`hybrid` feature).
 
 ## draft tracking
 
@@ -187,14 +195,14 @@ when a draft changes the wire format:
 ## standards alignment
 
 - fips 203 — ml-kem-768
-- fips 204 — ml-dsa, not used in this release
+- fips 204 — ml-dsa, optional behind the `sig` feature and not used by the envelope
 - rfc 9180 — hpke
 - draft-ietf-hpke-pq-04 — pure pq kem extension
 
 ## vectors
 
-- `tests/data/pq.json`: upstream rust-hpke suite `0x41/0x01/0x01`.
-  verifies the ml-kem-768 and aes-gcm-128 composition.
+- `tests/vectors/pq-mlkem768-hkdfsha256-aes128gcm.json`: official suite
+  `0x41/0x01/0x01`. verifies the ml-kem-768 and aes-gcm-128 composition.
 - `tests/data/env.txt`: local suite `0x01` vector with fixed ikm and rng.
   verifies envelope framing for the default suite.
 - `tests/data/hybrid.txt`: local suite `0x02` vector with fixed ikm and rng.
