@@ -633,6 +633,7 @@ pub struct Psk<'a> {
     id: &'a [u8],
 }
 
+#[cfg(feature = "alloc")]
 impl<'a> Psk<'a> {
     /// build a psk bundle.
     ///
@@ -661,6 +662,7 @@ impl<'a> Psk<'a> {
     }
 }
 
+#[cfg(feature = "alloc")]
 impl core::fmt::Debug for Psk<'_> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Psk")

@@ -38,10 +38,10 @@ pub mod key;
 #[cfg_attr(docsrs, doc(cfg(feature = "sig")))]
 pub mod sig;
 
-pub use env::{Envelope, Psk, export, info_into, open_inout, seal_inout_with_rng};
+pub use env::{Envelope, export, info_into, open_inout, seal_inout_with_rng};
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
-pub use env::{export_psk, info, open, open_psk, seal_psk_with_rng, seal_with_rng};
+pub use env::{Psk, export_psk, info, open, open_psk, seal_psk_with_rng, seal_with_rng};
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub use env::{seal, seal_psk};

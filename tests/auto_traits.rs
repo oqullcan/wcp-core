@@ -1,4 +1,4 @@
-use wcp_core::{Envelope, Error, KeyPair, PrivateKey, Psk, PublicKey};
+use wcp_core::{Envelope, Error, KeyPair, PrivateKey, PublicKey};
 
 fn assert_send_sync<T: Send + Sync>() {}
 fn assert_send_sync_static<T: Send + Sync + 'static>() {}
@@ -10,7 +10,9 @@ fn auto_traits() {
     assert_send_sync::<PrivateKey>();
     assert_send_sync::<Error>();
     assert_send_sync_static::<Envelope<'static>>();
-    assert_send_sync_static::<Psk<'static>>();
+
+    #[cfg(feature = "alloc")]
+    assert_send_sync_static::<wcp_core::Psk<'static>>();
 
     #[cfg(feature = "hybrid")]
     {
