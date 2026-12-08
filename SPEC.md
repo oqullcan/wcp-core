@@ -100,6 +100,22 @@ the optional `sig` feature exposes ml-dsa-65 (fips 204): `KeyPair`,
 `sign` and `verify`. it is off by default and independent of the envelope.
 use it to authenticate senders outside the envelope.
 
+### signature pattern (recommended, not enforced)
+
+encrypt-then-sign: seal the payload, then sign a length-prefixed encoding of
+`(info, recipient public key, aad, envelope)`. the receiver verifies before
+calling `open`. see `examples/signed.rs`.
+
+why: the signature can be checked without decrypting, and binding the
+recipient key and aad prevents re-wrapping and context confusion.
+
+known risks:
+
+- signature stripping: the application must require a signature.
+- re-encryption: an attacker can re-seal the payload to another key unless
+  the recipient key is signed.
+- a signature does not make `export` or unauthenticated decryption safe.
+
 ## no alloc
 
 `seal_inout_with_rng` and `open_inout` perform the same operations with caller-provided

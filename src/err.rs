@@ -1,6 +1,16 @@
 use core::fmt;
 
 /// library error.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// let err = wcp_core::Error::BadLength;
+/// assert_eq!(err.to_string(), "bad length");
+/// # }
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Error {

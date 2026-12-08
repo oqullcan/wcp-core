@@ -8,6 +8,23 @@ use crate::{
 use alloc::vec::Vec;
 
 /// sealed envelope view.
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Envelope, KeyPair, info, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// let env = Envelope::parse(&bytes).unwrap();
+/// assert_eq!(env.version(), wcp_core::VERSION);
+/// assert_eq!(env.suite(), wcp_core::SUITE);
+/// assert_eq!(env.enc().len(), wcp_core::ENC_LEN);
+/// assert_eq!(env.ct().len(), 7 + wcp_core::TAG_LEN);
+/// # }
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Envelope<'a> {
     version: u8,
@@ -38,6 +55,21 @@ impl<'a> Envelope<'a> {
     }
 
     /// parse an envelope.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// assert!(Envelope::parse(&bytes).is_ok());
+    /// assert!(Envelope::parse(&bytes[..10]).is_err());
+    /// # }
+    /// ```
     pub fn parse(bytes: &'a [u8]) -> Result<Self, Error> {
         if bytes.len() < HEADER_LEN + TAG_LEN {
             return Err(Error::BadLength);
@@ -63,6 +95,21 @@ impl<'a> Envelope<'a> {
     }
 
     /// encode to bytes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// let env = Envelope::parse(&bytes).unwrap();
+    /// assert_eq!(env.encode(), bytes);
+    /// # }
+    /// ```
     #[cfg(feature = "alloc")]
     #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
     pub fn encode(&self) -> Vec<u8> {
@@ -103,6 +150,15 @@ pub(crate) fn check_info(info: &[u8]) -> Result<(), Error> {
 }
 
 /// write hpke info into a caller-provided buffer.
+///
+/// # Examples
+///
+/// ```
+/// let mut buf = [0u8; 16];
+/// let n = wcp_core::info_into(&mut buf, b"app", b"ctx").unwrap();
+/// assert_eq!(&buf[..n], b"\x00\x03appctx");
+/// assert!(wcp_core::info_into(&mut [0u8; 2], b"app", b"ctx").is_err());
+/// ```
 pub fn info_into(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
     let len = info_len(prefix, context)?;
     if buf.len() < len {
@@ -118,6 +174,17 @@ pub fn info_into(buf: &mut [u8], prefix: &[u8], context: &[u8]) -> Result<usize,
 ///
 /// returns `bad length` if the prefix is longer than `u16::max` or the
 /// result would not fit in a hpke info string.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// let info = wcp_core::info(b"app", b"ctx").unwrap();
+/// assert_eq!(info, b"\x00\x03appctx");
+/// assert!(wcp_core::info(&[0; 65536], b"").is_err());
+/// # }
+/// ```
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn info(prefix: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
@@ -370,6 +437,34 @@ pub(crate) fn export_psk_base<K: KemTrait>(
 }
 
 /// seal into a caller-provided buffer, without allocating.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, info_into, seal_inout_with_rng};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let mut info_buf = [0u8; 32];
+/// let n = info_into(&mut info_buf, b"app", b"ctx").unwrap();
+/// let mut aad_buf = [0u8; 2];
+/// let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+/// let mut rng = R(0);
+/// let len = seal_inout_with_rng(
+///     &info_buf[..n], keys.public(), b"hello", b"", &mut aad_buf, &mut env, &mut rng,
+/// ).unwrap();
+/// assert_eq!(len, env.len());
+/// ```
 pub fn seal_inout_with_rng(
     info: &[u8],
     pk: &PublicKey,
@@ -385,6 +480,42 @@ pub fn seal_inout_with_rng(
 /// open into a caller-provided buffer, without allocating.
 ///
 /// on error, `out` is left in an unspecified state and must not be used.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// use wcp_core::{
+///     ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, info_into, open_inout, seal_inout_with_rng,
+/// };
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let mut info_buf = [0u8; 32];
+/// let n = info_into(&mut info_buf, b"app", b"ctx").unwrap();
+/// let mut aad_buf = [0u8; 2];
+/// let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+/// let mut rng = R(0);
+/// let len = seal_inout_with_rng(
+///     &info_buf[..n], keys.public(), b"hello", b"", &mut aad_buf, &mut env, &mut rng,
+/// ).unwrap();
+///
+/// let mut out = [0u8; 5];
+/// let mut aad_buf = [0u8; 2];
+/// let m = open_inout(
+///     &info_buf[..n], keys.private(), &env[..len], b"", &mut aad_buf, &mut out,
+/// ).unwrap();
+/// assert_eq!(&out[..m], b"hello");
+/// ```
 pub fn open_inout(
     info: &[u8],
     sk: &PrivateKey,
@@ -398,6 +529,31 @@ pub fn open_inout(
 }
 
 /// seal with caller-provided randomness.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// use wcp_core::{KeyPair, info, seal_with_rng};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal_with_rng(&ctx, keys.public(), b"payload", b"", &mut R(0)).unwrap();
+/// assert!(env.len() > 2);
+/// # }
+/// ```
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn seal_with_rng(
@@ -411,6 +567,17 @@ pub fn seal_with_rng(
 }
 
 /// seal with system randomness.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::{KeyPair, info, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// assert!(env.len() > 2);
+/// ```
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
@@ -418,6 +585,20 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 }
 
 /// open an envelope.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{KeyPair, info, open, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// assert_eq!(open(&ctx, keys.private(), &env, b"").unwrap(), b"payload");
+/// # }
+/// ```
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
@@ -426,6 +607,17 @@ pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Ve
 }
 
 /// pre-shared key and its id.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::Psk;
+///
+/// let psk = Psk::new(&[0x42; 32], b"device-1").unwrap();
+/// assert_eq!(psk.key(), &[0x42; 32]);
+/// assert_eq!(psk.id(), b"device-1");
+/// assert!(Psk::new(&[0x42; 32], b"").is_err());
+/// ```
 #[derive(Clone, Copy)]
 pub struct Psk<'a> {
     key: &'a [u8],
@@ -469,6 +661,32 @@ impl core::fmt::Debug for Psk<'_> {
 }
 
 /// seal with a pre-shared key and caller-provided randomness.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// use wcp_core::{KeyPair, Psk, info, seal_psk_with_rng};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk_with_rng(&ctx, keys.public(), &psk, b"payload", b"", &mut R(0)).unwrap();
+/// assert!(env.len() > 2);
+/// # }
+/// ```
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn seal_psk_with_rng(
@@ -483,6 +701,18 @@ pub fn seal_psk_with_rng(
 }
 
 /// seal with a pre-shared key and system randomness.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::{KeyPair, Psk, info, seal_psk};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// assert!(env.len() > 2);
+/// ```
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn seal_psk(
@@ -496,6 +726,21 @@ pub fn seal_psk(
 }
 
 /// open a psk envelope.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{KeyPair, Psk, info, open_psk, seal_psk};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// assert_eq!(open_psk(&ctx, keys.private(), &psk, &env, b"").unwrap(), b"payload");
+/// # }
+/// ```
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn open_psk(
@@ -514,6 +759,21 @@ pub fn open_psk(
 /// the hpke exporter does not authenticate the ciphertext, so this ignores
 /// `aad` and accepts tampered envelopes. call `open` first when authenticity
 /// matters. this uses base mode only; use `export_psk` for psk envelopes.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{KeyPair, export, info, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// let mut secret = [0u8; 32];
+/// export(&ctx, keys.private(), &env, b"export", &mut secret).unwrap();
+/// # }
+/// ```
 pub fn export(
     info: &[u8],
     sk: &PrivateKey,
@@ -528,6 +788,22 @@ pub fn export(
 /// export a secret from a psk envelope.
 ///
 /// like `export`, the hpke exporter does not authenticate the ciphertext.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{KeyPair, Psk, export_psk, info, seal_psk};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// let mut secret = [0u8; 32];
+/// export_psk(&ctx, keys.private(), &psk, &env, b"export", &mut secret).unwrap();
+/// # }
+/// ```
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn export_psk(

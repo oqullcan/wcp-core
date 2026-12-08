@@ -39,6 +39,8 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo run --example hybrid --features hybrid
         if: matrix.toolchain == 'stable'
+      - run: cargo run --example signed --features sig
+        if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features
         if: matrix.toolchain == 'stable'
       - run: cargo test --no-default-features

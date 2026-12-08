@@ -38,10 +38,32 @@ pub const ENC_LEN: usize = 1120;
 pub type Kem = hpke::kem::XWingRejectNonContrib;
 
 /// public key.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::hybrid::{KeyPair, PublicKey};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let bytes = keys.public().as_bytes();
+/// let parsed = PublicKey::from_bytes(bytes).unwrap();
+/// assert_eq!(&parsed, keys.public());
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublicKey([u8; PUBLIC_LEN]);
 
 /// private seed.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::hybrid::{KeyPair, PrivateKey};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let seed = keys.private().as_seed();
+/// let parsed = PrivateKey::from_seed(seed).unwrap();
+/// assert_eq!(parsed.as_seed(), seed);
+/// ```
 pub struct PrivateKey([u8; PRIVATE_SEED_LEN]);
 
 impl Drop for PrivateKey {
@@ -101,6 +123,15 @@ impl PrivateKey {
 }
 
 /// key pair.
+/// # Examples
+///
+/// ```
+/// use wcp_core::hybrid::KeyPair;
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let same = KeyPair::from_seed(keys.private().as_seed()).unwrap();
+/// assert_eq!(keys.public(), same.public());
+/// ```
 pub struct KeyPair {
     private: PrivateKey,
     public: PublicKey,
@@ -176,6 +207,31 @@ impl KeyPair {
 
 /// seal with caller-provided randomness.
 #[cfg(feature = "alloc")]
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// use wcp_core::{hybrid::seal_with_rng, info};
+///
+/// let keys = wcp_core::hybrid::KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let ctx = info(b"app", b"hybrid").unwrap();
+/// let env = seal_with_rng(&ctx, keys.public(), b"payload", b"", &mut R(0)).unwrap();
+/// assert!(env.len() > 2);
+/// # }
+/// ```
 pub fn seal_with_rng(
     info: &[u8],
     pk: &PublicKey,
@@ -188,18 +244,58 @@ pub fn seal_with_rng(
 
 /// seal with system randomness.
 #[cfg(feature = "std")]
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::{hybrid::{KeyPair, seal}, info};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"hybrid").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// assert!(env.len() > 2);
+/// ```
 pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     seal_base_sys::<Kem>(SUITE, info, &pk.hpke()?, pt, aad)
 }
 
 /// open an envelope.
 #[cfg(feature = "alloc")]
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{hybrid::{KeyPair, open, seal}, info};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"hybrid").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// assert_eq!(open(&ctx, keys.private(), &env, b"").unwrap(), b"payload");
+/// # }
+/// ```
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
     open_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad)
 }
 
 /// export a secret from an envelope.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{hybrid::{KeyPair, export, seal}, info};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"hybrid").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// let mut secret = [0u8; 32];
+/// export(&ctx, keys.private(), &env, b"export", &mut secret).unwrap();
+/// # }
+/// ```
 pub fn export(
     info: &[u8],
     sk: &PrivateKey,
@@ -213,6 +309,32 @@ pub fn export(
 
 /// seal with a pre-shared key and caller-provided randomness.
 #[cfg(feature = "alloc")]
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// use wcp_core::{Psk, hybrid::seal_psk_with_rng, info};
+///
+/// let keys = wcp_core::hybrid::KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"hybrid-psk").unwrap();
+/// let env = seal_psk_with_rng(&ctx, keys.public(), &psk, b"payload", b"", &mut R(0)).unwrap();
+/// assert!(env.len() > 2);
+/// # }
+/// ```
 pub fn seal_psk_with_rng(
     info: &[u8],
     pk: &PublicKey,
@@ -226,6 +348,18 @@ pub fn seal_psk_with_rng(
 
 /// seal with a pre-shared key and system randomness.
 #[cfg(feature = "std")]
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::{Psk, hybrid::{KeyPair, seal_psk}, info};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"hybrid-psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// assert!(env.len() > 2);
+/// ```
 pub fn seal_psk(
     info: &[u8],
     pk: &PublicKey,
@@ -238,6 +372,21 @@ pub fn seal_psk(
 
 /// open a psk envelope.
 #[cfg(feature = "alloc")]
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Psk, hybrid::{KeyPair, open_psk, seal_psk}, info};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"hybrid-psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// assert_eq!(open_psk(&ctx, keys.private(), &psk, &env, b"").unwrap(), b"payload");
+/// # }
+/// ```
 pub fn open_psk(
     info: &[u8],
     sk: &PrivateKey,
@@ -253,6 +402,22 @@ pub fn open_psk(
 ///
 /// like `export`, the hpke exporter does not authenticate the ciphertext.
 #[cfg(feature = "alloc")]
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Psk, hybrid::{KeyPair, export_psk, seal_psk}, info};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"hybrid-psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// let mut secret = [0u8; 32];
+/// export_psk(&ctx, keys.private(), &psk, &env, b"export", &mut secret).unwrap();
+/// # }
+/// ```
 pub fn export_psk(
     info: &[u8],
     sk: &PrivateKey,
@@ -266,6 +431,32 @@ pub fn export_psk(
 }
 
 /// seal into a caller-provided buffer, without allocating.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// use wcp_core::{HEADER_LEN, TAG_LEN, hybrid::{ENC_LEN, seal_inout_with_rng}};
+///
+/// let keys = wcp_core::hybrid::KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let mut aad_buf = [0u8; 2];
+/// let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+/// let mut rng = R(0);
+/// let len = seal_inout_with_rng(
+///     b"info", keys.public(), b"hello", b"", &mut aad_buf, &mut env, &mut rng,
+/// ).unwrap();
+/// assert_eq!(len, env.len());
+/// ```
 pub fn seal_inout_with_rng(
     info: &[u8],
     pk: &PublicKey,
@@ -281,6 +472,36 @@ pub fn seal_inout_with_rng(
 /// open into a caller-provided buffer, without allocating.
 ///
 /// on error, `out` is left in an unspecified state and must not be used.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// use wcp_core::{HEADER_LEN, TAG_LEN, hybrid::{ENC_LEN, open_inout, seal_inout_with_rng}};
+///
+/// let keys = wcp_core::hybrid::KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let mut aad_buf = [0u8; 2];
+/// let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+/// let mut rng = R(0);
+/// let len = seal_inout_with_rng(
+///     b"info", keys.public(), b"hello", b"", &mut aad_buf, &mut env, &mut rng,
+/// ).unwrap();
+///
+/// let mut out = [0u8; 5];
+/// let mut aad_buf = [0u8; 2];
+/// let m = open_inout(b"info", keys.private(), &env[..len], b"", &mut aad_buf, &mut out).unwrap();
+/// assert_eq!(&out[..m], b"hello");
+/// ```
 pub fn open_inout(
     info: &[u8],
     sk: &PrivateKey,

@@ -4,10 +4,34 @@ use zeroize::Zeroize;
 use crate::{Error, Kem, PRIVATE_SEED_LEN, PUBLIC_LEN};
 
 /// public key.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::{KeyPair, PublicKey};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let bytes = keys.public().as_bytes();
+/// let parsed = PublicKey::from_bytes(bytes).unwrap();
+/// assert_eq!(&parsed, keys.public());
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublicKey([u8; PUBLIC_LEN]);
 
 /// private seed.
+///
+/// the seed is zeroized on drop.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::{KeyPair, PrivateKey};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let seed = keys.private().as_seed();
+/// let parsed = PrivateKey::from_seed(seed).unwrap();
+/// assert_eq!(parsed.as_seed(), seed);
+/// ```
 pub struct PrivateKey([u8; PRIVATE_SEED_LEN]);
 
 impl Drop for PrivateKey {
@@ -67,6 +91,16 @@ impl PrivateKey {
 }
 
 /// key pair.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::KeyPair;
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let same = KeyPair::from_seed(keys.private().as_seed()).unwrap();
+/// assert_eq!(keys.public(), same.public());
+/// ```
 pub struct KeyPair {
     private: PrivateKey,
     public: PublicKey,
@@ -74,6 +108,13 @@ pub struct KeyPair {
 
 impl KeyPair {
     /// generate a key pair from system randomness.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let keys = wcp_core::KeyPair::generate();
+    /// assert_eq!(keys.public().as_bytes().len(), wcp_core::PUBLIC_LEN);
+    /// ```
     ///
     /// # Panics
     /// Panics if the system rng fails.
@@ -85,6 +126,24 @@ impl KeyPair {
     }
 
     /// generate a key pair from caller-provided randomness.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # struct R(u8);
+    /// # impl wcp_core::rand_core::TryRng for R {
+    /// #     type Error = core::convert::Infallible;
+    /// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+    /// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+    /// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+    /// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+    /// #         Ok(())
+    /// #     }
+    /// # }
+    /// # impl wcp_core::rand_core::TryCryptoRng for R {}
+    /// let keys = wcp_core::KeyPair::generate_with_rng(&mut R(0));
+    /// assert_eq!(keys.public().as_bytes().len(), wcp_core::PUBLIC_LEN);
+    /// ```
     pub fn generate_with_rng(rng: &mut impl hpke::rand_core::CryptoRng) -> Self {
         let (sk, pk) = <Kem as KemTrait>::gen_keypair_with_rng(rng);
         Self::from_hpke(sk, pk)
@@ -94,6 +153,16 @@ impl KeyPair {
     ///
     /// `ikm` must be at least 32 bytes. use a uniformly random input of at
     /// least 64 bytes for real keys, the ml-kem-768 private seed length.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use wcp_core::KeyPair;
+    ///
+    /// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    /// assert_eq!(keys.public().as_bytes().len(), wcp_core::PUBLIC_LEN);
+    /// assert!(KeyPair::from_ikm(&[0x42; 31]).is_err());
+    /// ```
     pub fn from_ikm(ikm: &[u8]) -> Result<Self, Error> {
         if ikm.len() < 32 {
             return Err(Error::BadLength);
@@ -103,6 +172,16 @@ impl KeyPair {
     }
 
     /// rebuild a key pair from a private seed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use wcp_core::KeyPair;
+    ///
+    /// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    /// let same = KeyPair::from_seed(keys.private().as_seed()).unwrap();
+    /// assert_eq!(keys.public(), same.public());
+    /// ```
     pub fn from_seed(seed: &[u8]) -> Result<Self, Error> {
         let private = PrivateKey::from_seed(seed)?;
         let sk = <<Kem as KemTrait>::PrivateKey as Deserializable>::from_bytes(private.as_seed())
@@ -118,11 +197,15 @@ impl KeyPair {
     }
 
     /// public key.
+    ///
+    /// See [`KeyPair`] for an example.
     pub fn public(&self) -> &PublicKey {
         &self.public
     }
 
     /// private key.
+    ///
+    /// See [`KeyPair`] for an example.
     pub fn private(&self) -> &PrivateKey {
         &self.private
     }

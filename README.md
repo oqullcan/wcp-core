@@ -117,6 +117,23 @@ wasm uses `--no-default-features --features wasm` and a caller-provided rng.
 
 see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
 
+## when to use, when not to use
+
+use it for:
+
+- small records and key wrapping
+- long-lived secrets
+- small data that needs post-quantum protection against
+  harvest-now-decrypt-later
+
+do not use it for:
+
+- large files or streaming encryption
+- channel encryption
+- cases that need sender authentication (base mode has none)
+- interoperability, because the wire format depends on drafts
+- regulated production until an external review exists
+
 ## limitations
 
 - no independent security audit has been done. trust rests on 0.x
