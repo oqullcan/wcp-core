@@ -72,8 +72,11 @@ fn local_envelope_vector() {
 }
 
 #[test]
-fn upstream_pq_suite() {
-    let v: serde_json::Value = serde_json::from_str(include_str!("data/pq.json")).unwrap();
+fn upstream_mlkem768_hkdf_sha256_aes128gcm() {
+    let v: serde_json::Value = serde_json::from_str(include_str!(
+        "vectors/pq-mlkem768-hkdfsha256-aes128gcm.json"
+    ))
+    .unwrap();
     let h = |k: &str| hex::decode(v[k].as_str().unwrap()).unwrap();
     let he = |k: &str| hex::decode(v["encryption"][k].as_str().unwrap()).unwrap();
 
@@ -109,4 +112,18 @@ fn upstream_pq_suite() {
         out.to_vec(),
         hex::decode(v["export"]["exported_value"].as_str().unwrap()).unwrap()
     );
+}
+
+#[test]
+fn vector_source_metadata() {
+    let v: serde_json::Value = serde_json::from_str(include_str!(
+        "vectors/pq-mlkem768-hkdfsha256-aes128gcm.json"
+    ))
+    .unwrap();
+    assert_eq!(v["kem_id"].as_u64(), Some(65));
+    assert_eq!(v["kdf_id"].as_u64(), Some(1));
+    assert_eq!(v["aead_id"].as_u64(), Some(1));
+    assert_eq!(v["mode"].as_u64(), Some(0));
+    // this official vector does not exercise our shake128 kdf
+    assert_ne!(v["kdf_id"].as_u64(), Some(16));
 }
