@@ -12,6 +12,10 @@
   panic.
 - docs: export does not validate mode or psk, no forward secrecy, symmetric
   security level, and stale spec statements fixed.
+- key parsing returns `bad key` instead of panicking on an upstream size
+  mismatch.
+- breaking: `sig::sign` returns `Result`.
+- breaking: `Psk` is only exported with `alloc`.
 
 ## 0.12.0
 
