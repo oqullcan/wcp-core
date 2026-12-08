@@ -1,5 +1,11 @@
 # changelog
 
+## unreleased
+
+- release workflow: retry the ci lookup, fail closed on registry errors,
+  and require an annotated tag.
+- signed example: use the fips 204 context string for the label.
+
 ## 0.12.0
 
 - ci: run the fuzz targets on pull requests and weekly.
