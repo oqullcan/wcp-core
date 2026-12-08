@@ -139,6 +139,21 @@ header is bound into the aead aad, so a separate hmac is not duplicated.
 classic asymmetric crypto stays out of the default path; hybrid support is
 planned as a non-default option.
 
+## draft tracking
+
+- `draft-ietf-hpke-pq`: hpke 0.15.2 follows `-04`; the current draft is
+  `-05` (6 july 2026). kem ids are unchanged (`0x0041` ml-kem-768,
+  `0x647a` mlkem768-x25519).
+- x-wing: `draft-connolly-cfrg-xwing-kem-06`, kem id `0x647a`, as implemented
+  by hpke 0.15.2 / x-wing 0.1.1.
+
+when a draft changes the wire format:
+
+- bump `VERSION` for envelope framing changes.
+- add a new `SUITE` value for algorithm or key-schedule changes.
+- how long old envelopes stay readable: TBD, owner decision.
+- update the kat vectors and the changelog in the same change.
+
 ## standards alignment
 
 - fips 203 — ml-kem-768

@@ -2,7 +2,7 @@
 
 use wcp_core::{
     ENC_LEN, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export, info,
-    info_into, open, seal,
+    info_into, open, open_inout, seal,
 };
 
 #[test]
@@ -159,6 +159,26 @@ fn oversized_inputs() {
         export(&long_info, kp.private(), &env, b"ctx", &mut [0u8; 32]),
         Err(Error::BadLength)
     );
+}
+
+#[test]
+fn failed_open_leaves_no_plaintext() {
+    // canary: relies on the aead checking the tag before decrypting
+    let kp = KeyPair::from_ikm(&[3; 32]).unwrap();
+    let inf = info(b"app", b"buffer").unwrap();
+    let pt = b"top secret plaintext";
+    let env = seal(&inf, kp.public(), pt, b"").unwrap();
+
+    let mut bad = env.clone();
+    let last = bad.len() - 1;
+    bad[last] ^= 1;
+
+    assert!(open(&inf, kp.private(), &bad, b"").is_err());
+
+    let mut out = [0xaa; 19];
+    let mut aad_buf = [0u8; 2];
+    assert!(open_inout(&inf, kp.private(), &bad, b"", &mut aad_buf, &mut out).is_err());
+    assert!(!out.windows(pt.len()).any(|w| w == pt));
 }
 
 #[test]
