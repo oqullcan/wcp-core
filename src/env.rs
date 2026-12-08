@@ -620,13 +620,17 @@ pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Ve
 /// # Examples
 ///
 /// ```
+/// # #[cfg(feature = "alloc")]
+/// # {
 /// use wcp_core::Psk;
 ///
 /// let psk = Psk::new(&[0x42; 32], b"device-1").unwrap();
 /// assert_eq!(psk.key(), &[0x42; 32]);
 /// assert_eq!(psk.id(), b"device-1");
 /// assert!(Psk::new(&[0x42; 32], b"").is_err());
+/// # }
 /// ```
+#[cfg(feature = "alloc")]
 #[derive(Clone, Copy)]
 pub struct Psk<'a> {
     key: &'a [u8],
