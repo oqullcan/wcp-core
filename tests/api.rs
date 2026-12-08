@@ -175,10 +175,11 @@ fn failed_open_leaves_no_plaintext() {
 
     assert!(open(&inf, kp.private(), &bad, b"").is_err());
 
-    let mut out = [0xaa; 19];
+    let mut out = [0xaa; 20];
     let mut aad_buf = [0u8; 2];
     assert!(open_inout(&inf, kp.private(), &bad, b"", &mut aad_buf, &mut out).is_err());
     assert!(!out.windows(pt.len()).any(|w| w == pt));
+    assert_eq!(out, [0u8; 20]);
 }
 
 #[test]

@@ -1,5 +1,7 @@
 use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
 
+use zeroize::Zeroize;
+
 use crate::{
     Aead, ENC_LEN, Error, HEADER_LEN, Kdf, Kem, PrivateKey, PublicKey, SUITE, TAG_LEN, VERSION,
 };
@@ -288,7 +290,11 @@ pub(crate) fn open_inout_base<K: KemTrait>(
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     let buffer =
         hpke::inout::InOutBuf::new(body, &mut out[..body.len()]).map_err(|_| Error::BadLength)?;
-    ctx.open_inout_detached(buffer, full, &tag)?;
+    if ctx.open_inout_detached(buffer, full, &tag).is_err() {
+        // hpke leaves the buffer in an unspecified state on failure
+        out[..body.len()].zeroize();
+        return Err(Error::Crypto);
+    }
     Ok(body.len())
 }
 
