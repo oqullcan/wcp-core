@@ -105,13 +105,13 @@ envelope.
 ### signature pattern (recommended, not enforced)
 
 encrypt-then-sign: seal the payload, then sign a length-prefixed encoding of
-`("wcp-core signed envelope v1", info, recipient public key, aad, envelope)`.
-the first element is a fixed ascii label and is itself length-prefixed. the
-receiver verifies before calling `open`. see `examples/signed.rs`.
+`(info, recipient public key, aad, envelope)` with the fips 204 context string
+`"wcp-core signed envelope v1"` (`sign_with_context` / `verify_with_context`).
+the receiver verifies before calling `open`. see `examples/signed.rs`.
 
 why: the signature can be checked without decrypting, binding the recipient
-key and aad prevents re-wrapping and context confusion, and the label keeps a
-signature from being replayed in another protocol that uses the same key.
+key and aad prevents re-wrapping and context confusion, and the context string
+domain-separates the signature from other protocols that use the same key.
 
 the verifying key must come from a trusted source, never from the message.
 
@@ -120,8 +120,9 @@ known risks:
 - signature stripping: the application must require a signature.
 - re-encryption: an attacker can re-seal the payload to another key unless
   the recipient key is signed.
-- cross-protocol reuse of the same signing key: the label mitigates it but is
-  only a convention; ml-dsa's fips 204 context string is the stronger tool.
+- cross-protocol reuse of the same signing key: only separated when the caller
+  uses the context variants with a unique context. plain `sign`/`verify` use
+  an empty context and provide no separation.
 - a signature does not make `export` or unauthenticated decryption safe.
 
 ## no alloc
