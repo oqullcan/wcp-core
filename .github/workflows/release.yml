@@ -54,7 +54,8 @@ jobs:
         id: published
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wcp-core") | .version')
-          out=$(cargo info "wcp-core@$version" 2>&1) && rc=0 || rc=$?
+          # outside the workspace, otherwise cargo info reports the local package
+          out=$(cd "$RUNNER_TEMP" && cargo info "wcp-core@$version" 2>&1) && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           elif printf '%s' "$out" | grep -q 'could not find'; then
