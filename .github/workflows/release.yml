@@ -26,20 +26,33 @@ jobs:
         run: |
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-      - name: ci passed for this commit
+      - name: wait for ci
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci --commit "$GITHUB_SHA" --json conclusion --jq '.[0].conclusion')
-          test "$conclusion" = "success"
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId')
+          test -n "$id"
+          gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
       - name: check tag matches crate version
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wcp-core") | .version')
           test "v$version" = "${{ github.ref_name }}"
       - run: cargo test --workspace --all-features
       - run: cargo package
+      # a rerun after a manual publish must not fail on an existing version
+      - name: check if already published
+        id: published
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wcp-core") | .version')
+          if cargo info "wcp-core@$version" >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
+        if: steps.published.outputs.published != 'true'
       - run: cargo publish
+        if: steps.published.outputs.published != 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
