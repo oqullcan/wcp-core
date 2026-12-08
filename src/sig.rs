@@ -25,7 +25,7 @@ pub const SEED_LEN: usize = 32;
 ///
 /// let keys = KeyPair::from_seed(&[0x42; 32]).unwrap();
 /// let vk = keys.verifying_key();
-/// let sig = keys.sign(b"message");
+/// let sig = keys.sign(b"message").unwrap();
 /// wcp_core::sig::verify(&vk, b"message", &sig).unwrap();
 /// ```
 pub struct KeyPair {
@@ -55,12 +55,8 @@ impl KeyPair {
     /// sign a message.
     ///
     /// equivalent to `sign_with_context(msg, b"")`.
-    ///
-    /// # Panics
-    /// Panics if ml-dsa cannot produce a signature. this is not expected
-    /// with an empty context.
-    pub fn sign(&self, msg: &[u8]) -> Vec<u8> {
-        self.sign_with_context(msg, b"").expect("empty context")
+    pub fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, Error> {
+        self.sign_with_context(msg, b"")
     }
 
     /// sign a message with a fips 204 context string.
@@ -101,7 +97,7 @@ impl KeyPair {
 /// use wcp_core::sig::{KeyPair, verify};
 ///
 /// let keys = KeyPair::from_seed(&[0x42; 32]).unwrap();
-/// let sig = keys.sign(b"message");
+/// let sig = keys.sign(b"message").unwrap();
 /// verify(&keys.verifying_key(), b"message", &sig).unwrap();
 /// assert!(verify(&keys.verifying_key(), b"other", &sig).is_err());
 /// ```

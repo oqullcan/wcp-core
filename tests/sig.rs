@@ -11,7 +11,7 @@ fn sign_and_verify() {
     let pk = kp.verifying_key();
     assert_eq!(pk.len(), VERIFY_LEN);
 
-    let sig = kp.sign(b"message");
+    let sig = kp.sign(b"message").unwrap();
     assert_eq!(sig.len(), SIG_LEN);
 
     verify(&pk, b"message", &sig).unwrap();
@@ -46,7 +46,7 @@ fn context_separates_uses() {
 fn bad_inputs() {
     let kp = KeyPair::from_seed(&[2; 32]).unwrap();
     let pk = kp.verifying_key();
-    let sig = kp.sign(b"message");
+    let sig = kp.sign(b"message").unwrap();
 
     assert_eq!(verify(&pk[..10], b"message", &sig), Err(Error::BadLength));
     assert_eq!(verify(&pk, b"message", &sig[..10]), Err(Error::BadLength));
