@@ -1,5 +1,20 @@
 # changelog
 
+## unreleased
+
+- ci: run the fuzz targets on pull requests and weekly.
+- ci: add `cargo vet` and a cached `cargo-public-api` install; dependencies
+  are not audited, exemptions are not audits.
+- add `release.yml` with crates.io trusted publishing on `v*` tags.
+- document signed tags, trusted publisher setup and the release rhythm.
+- record the official vector source (`draft-ietf-hpke-pq-05`); no official
+  vector covers the shake128 suites.
+- track the `hpke-pq` and `x-wing` drafts in the spec and roadmap.
+- add a canary test that a failed open leaves no plaintext in the buffer.
+- readme: when to use and when not to use.
+- add a signed-envelope example and the recommended signature pattern.
+- add rustdoc examples to every public type and free function.
+
 ## 0.11.4
 
 - fix property tests that assumed a single suite when hybrid is enabled.
