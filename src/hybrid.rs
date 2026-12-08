@@ -35,7 +35,7 @@ pub const ENC_LEN: usize = 1120;
 /// both combine x25519 with ml-kem-768.
 ///
 /// the variant that rejects non-contributory input is used.
-pub type Kem = hpke::kem::XWingRejectNonContrib;
+pub(crate) type Kem = hpke::kem::XWingRejectNonContrib;
 
 /// public key.
 ///
@@ -243,6 +243,9 @@ pub fn seal_with_rng(
 }
 
 /// seal with system randomness.
+///
+/// # Panics
+/// Panics if the system rng fails.
 #[cfg(feature = "std")]
 ///
 /// # Examples
@@ -347,6 +350,9 @@ pub fn seal_psk_with_rng(
 }
 
 /// seal with a pre-shared key and system randomness.
+///
+/// # Panics
+/// Panics if the system rng fails.
 #[cfg(feature = "std")]
 ///
 /// # Examples

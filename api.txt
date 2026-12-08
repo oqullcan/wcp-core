@@ -104,7 +104,6 @@ pub fn wcp_core::hybrid::seal_inout_with_rng(&[u8], &wcp_core::hybrid::PublicKey
 pub fn wcp_core::hybrid::seal_psk(&[u8], &wcp_core::hybrid::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::hybrid::seal_psk_with_rng(&[u8], &wcp_core::hybrid::PublicKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::hybrid::seal_with_rng(&[u8], &wcp_core::hybrid::PublicKey, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
-pub type wcp_core::hybrid::Kem = hpke::kem::xwing::XWingRejectNonContrib
 pub mod wcp_core::key
 pub struct wcp_core::key::KeyPair
 impl wcp_core::key::KeyPair
