@@ -2,7 +2,7 @@
 
 use alloc::vec::Vec;
 
-use ml_dsa::{Keypair, MlDsa65, Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use ml_dsa::{Keypair, MlDsa65, Signature, SigningKey, VerifyingKey};
 use zeroize::Zeroize;
 
 use crate::Error;
@@ -53,8 +53,39 @@ impl KeyPair {
     }
 
     /// sign a message.
+    ///
+    /// equivalent to `sign_with_context(msg, b"")`.
     pub fn sign(&self, msg: &[u8]) -> Vec<u8> {
-        self.signing.sign(msg).encode().as_slice().to_vec()
+        self.sign_with_context(msg, b"").expect("empty context")
+    }
+
+    /// sign a message with a fips 204 context string.
+    ///
+    /// the context separates this use from other protocols that share the
+    /// signing key. it is at most 255 bytes.
+    ///
+    /// # Errors
+    /// Returns `bad length` if `context` is longer than 255 bytes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use wcp_core::sig::{KeyPair, verify_with_context};
+    ///
+    /// let keys = KeyPair::from_seed(&[0x42; 32]).unwrap();
+    /// let sig = keys.sign_with_context(b"message", b"myapp/v1").unwrap();
+    /// verify_with_context(&keys.verifying_key(), b"message", b"myapp/v1", &sig).unwrap();
+    /// assert!(verify_with_context(&keys.verifying_key(), b"message", b"other", &sig).is_err());
+    /// ```
+    pub fn sign_with_context(&self, msg: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
+        if context.len() > 255 {
+            return Err(Error::BadLength);
+        }
+        self.signing
+            .expanded_key()
+            .sign_deterministic(msg, context)
+            .map(|sig| sig.encode().as_slice().to_vec())
+            .map_err(|_| Error::Crypto)
     }
 }
 
@@ -71,12 +102,30 @@ impl KeyPair {
 /// assert!(verify(&keys.verifying_key(), b"other", &sig).is_err());
 /// ```
 pub fn verify(public: &[u8], msg: &[u8], sig: &[u8]) -> Result<(), Error> {
-    if public.len() != VERIFY_LEN || sig.len() != SIG_LEN {
+    verify_with_context(public, msg, b"", sig)
+}
+
+/// verify a signature with a fips 204 context string.
+///
+/// # Errors
+/// Returns `bad length` for wrong key or signature sizes, or a context longer
+/// than 255 bytes. Returns `bad signature` when verification fails.
+pub fn verify_with_context(
+    public: &[u8],
+    msg: &[u8],
+    context: &[u8],
+    sig: &[u8],
+) -> Result<(), Error> {
+    if public.len() != VERIFY_LEN || sig.len() != SIG_LEN || context.len() > 255 {
         return Err(Error::BadLength);
     }
     let pk_bytes =
         ml_dsa::EncodedVerifyingKey::<MlDsa65>::try_from(public).map_err(|_| Error::BadKey)?;
     let pk = VerifyingKey::<MlDsa65>::decode(&pk_bytes);
     let sig = Signature::<MlDsa65>::try_from(sig).map_err(|_| Error::BadLength)?;
-    pk.verify(msg, &sig).map_err(|_| Error::BadSignature)
+    if pk.verify_with_context(msg, context, &sig) {
+        Ok(())
+    } else {
+        Err(Error::BadSignature)
+    }
 }

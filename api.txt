@@ -137,11 +137,13 @@ pub struct wcp_core::sig::KeyPair
 impl wcp_core::sig::KeyPair
 pub fn wcp_core::sig::KeyPair::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::sig::KeyPair::sign(&self, &[u8]) -> alloc::vec::Vec<u8>
+pub fn wcp_core::sig::KeyPair::sign_with_context(&self, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::sig::KeyPair::verifying_key(&self) -> alloc::vec::Vec<u8>
 pub const wcp_core::sig::SEED_LEN: usize
 pub const wcp_core::sig::SIG_LEN: usize
 pub const wcp_core::sig::VERIFY_LEN: usize
 pub fn wcp_core::sig::verify(&[u8], &[u8], &[u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::sig::verify_with_context(&[u8], &[u8], &[u8], &[u8]) -> core::result::Result<(), wcp_core::err::Error>
 #[non_exhaustive] pub enum wcp_core::Error
 pub wcp_core::Error::BadKey
 pub wcp_core::Error::BadLength

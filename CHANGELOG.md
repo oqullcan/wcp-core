@@ -18,6 +18,9 @@
   cross-protocol key reuse.
 - make the independent-vector gap visible for suites `0x01` and `0x02`.
 - release workflow: require the tag to be on `main` and its `ci` run to pass.
+- `sig`: add `sign_with_context` and `verify_with_context` (fips 204 context,
+  at most 255 bytes).
+- spec: define how long old envelope versions stay readable.
 
 ## 0.11.4
 
