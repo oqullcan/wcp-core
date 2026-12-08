@@ -33,7 +33,9 @@
 14. commit and push to the project remote.
 15. create a signed tag matching the crate version and push it:
     `git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
-    the `release` workflow checks that the tag equals `v<cargo version>`.
+    a signed tag is a manual step; the workflow does not verify the
+    signature. it does check that the tag equals `v<cargo version>`, that
+    the commit is on `main`, and that the `ci` workflow passed for it.
 16. verify the crate on crates.io and the build on docs.rs.
 
 ## trusted publishing
@@ -49,10 +51,13 @@ trusted publishing, not a stored secret. the owner must set this up once:
 4. keep the workflow file name and the environment name unchanged,
    otherwise crates.io rejects the token request.
 
-`release.yml` runs on `v*` tags: it checks tag/version equality, runs
+`release.yml` runs on `v*` tags: it checks tag/version equality, that the
+commit is on `main`, and that the `ci` workflow succeeded for it, runs
 `cargo test --workspace --all-features` and `cargo package`, exchanges the
-oidc token, then runs `cargo publish`. a manual `cargo publish` remains a
-fallback if the workflow cannot run.
+oidc token, then runs `cargo publish`. the ci gate covers `cargo deny`,
+`cargo audit`, `cargo vet` and the pqc scan. fuzz runs in its own workflow
+on pull requests and on a schedule, so it is not part of the tag gate. a
+manual `cargo publish` remains a fallback if the workflow cannot run.
 
 ## yank policy
 
