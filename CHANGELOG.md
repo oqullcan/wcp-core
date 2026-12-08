@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.12.0
 
 - ci: run the fuzz targets on pull requests and weekly.
 - ci: add `cargo vet` and a cached `cargo-public-api` install; dependencies

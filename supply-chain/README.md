@@ -20,6 +20,9 @@ exemption only:
 | `sha3` / `shake` / `turboshake` | lockfile | shake kdf |
 | `rand_core` / `getrandom` | lockfile | randomness |
 
+`wcp-core` itself is `audit-as-crates-io = false`: it is the crate under
+development, so it does not need an exemption on every release.
+
 ## workflow
 
 - a dependency update that changes versions makes `cargo vet --locked` fail

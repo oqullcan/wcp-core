@@ -5,7 +5,7 @@
 version = "0.10"
 
 [policy.wcp-core]
-audit-as-crates-io = true
+audit-as-crates-io = false
 
 [[exemptions.aead]]
 version = "0.6.1"
