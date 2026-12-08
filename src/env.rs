@@ -633,14 +633,15 @@ pub struct Psk<'a> {
 impl<'a> Psk<'a> {
     /// build a psk bundle.
     ///
-    /// key and id must both be empty or both be non-empty. a non-empty key
-    /// must be at least 32 bytes, and key and id must fit a hpke psk bundle.
+    /// key and id must be non-empty. the key must be at least 32 bytes, and
+    /// key and id must fit a hpke psk bundle. use the base api when you do
+    /// not want a psk.
     pub fn new(key: &'a [u8], id: &'a [u8]) -> Result<Self, Error> {
         hpke::PskBundle::new(key, id).map_err(|_| Error::BadPsk)?;
         if key.len() > u16::MAX as usize || id.len() > u16::MAX as usize {
             return Err(Error::BadLength);
         }
-        if !key.is_empty() && key.len() < 32 {
+        if key.len() < 32 {
             return Err(Error::BadPsk);
         }
         Ok(Self { key, id })

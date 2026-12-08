@@ -56,6 +56,8 @@ fn modes_do_not_mix() {
 #[test]
 fn bad_bundle() {
     assert!(matches!(Psk::new(&KEY, b""), Err(Error::BadPsk)));
+    assert!(matches!(Psk::new(&[], b""), Err(Error::BadPsk)));
+    assert!(matches!(Psk::new(&[], b"id"), Err(Error::BadPsk)));
     assert!(matches!(Psk::new(&[1; 31], b"id"), Err(Error::BadPsk)));
     let long = vec![1u8; u16::MAX as usize + 1];
     assert!(matches!(Psk::new(&long, b"id"), Err(Error::BadLength)));
