@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.13.0
 
 - release workflow: retry the ci lookup, fail closed on registry errors,
   and require an annotated tag.
