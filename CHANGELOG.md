@@ -14,6 +14,10 @@
 - readme: when to use and when not to use.
 - add a signed-envelope example and the recommended signature pattern.
 - add rustdoc examples to every public type and free function.
+- signature pattern: add a fixed, length-prefixed label and document
+  cross-protocol key reuse.
+- make the independent-vector gap visible for suites `0x01` and `0x02`.
+- release workflow: require the tag to be on `main` and its `ci` run to pass.
 
 ## 0.11.4
 
