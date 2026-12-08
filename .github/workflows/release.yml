@@ -26,12 +26,22 @@ jobs:
         run: |
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: tag is annotated
+        run: test "$(git cat-file -t "$GITHUB_REF_NAME")" = "tag"
       - name: wait for ci
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId')
-          test -n "$id"
+          id=""
+          for _ in $(seq 1 20); do
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId')
+            test -n "$id" && break
+            sleep 15
+          done
+          if [ -z "$id" ]; then
+            echo "no ci run found for $GITHUB_SHA"
+            exit 1
+          fi
           gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
       - name: check tag matches crate version
         run: |
@@ -44,10 +54,15 @@ jobs:
         id: published
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wcp-core") | .version')
-          if cargo info "wcp-core@$version" >/dev/null 2>&1; then
+          out=$(cargo info "wcp-core@$version" 2>&1) && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "published=true" >> "$GITHUB_OUTPUT"
-          else
+          elif printf '%s' "$out" | grep -q 'could not find'; then
             echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            printf '%s\n' "$out"
+            echo "cargo info failed for a reason other than a missing version"
+            exit 1
           fi
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth

@@ -32,10 +32,14 @@
 13. `cargo publish --dry-run`.
 14. commit and push to the project remote.
 15. create a signed tag matching the crate version and push it:
-    `git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
-    a signed tag is a manual step; the workflow does not verify the
-    signature. it does check that the tag equals `v<cargo version>`, that
-    the commit is on `main`, and that the `ci` workflow passed for it.
+    `git tag -s vX.Y.Z -m vX.Y.Z`
+    then check `git cat-file -t vX.Y.Z` prints `tag` (a lightweight tag
+    prints `commit`), then `git push origin vX.Y.Z`.
+    a signed tag is a manual step; the workflow checks that the tag is
+    annotated but cannot verify the signature, because the runner has no
+    public key of the signer. it also checks that the tag equals
+    `v<cargo version>`, that the commit is on `main`, and that the `ci`
+    workflow passed for it.
 16. verify the crate on crates.io and the build on docs.rs.
 
 ## trusted publishing
