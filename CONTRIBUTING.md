@@ -41,6 +41,8 @@ pull request without a matching changelog entry.
   suite and kat vectors are rerun.
 - crypto dependency updates arrive as a single dependabot pr and must pass
   `cargo test --workspace --all-features` before merging.
+- dependabot pins `rust-toolchain` to the `master` commit; the `toolchain:`
+  input selects the channel, so the pin is not the channel itself.
 - keep `cargo deny check` and `cargo audit` clean.
 
 ## security reports
