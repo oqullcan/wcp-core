@@ -81,7 +81,6 @@ jobs:
       - uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
         with:
           tool: cargo-vet
-      - run: cargo generate-lockfile
       - run: cargo vet --locked
 
   semver:

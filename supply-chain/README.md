@@ -24,9 +24,8 @@ exemption only:
 
 - a dependency update that changes versions makes `cargo vet --locked` fail
   until `cargo vet` is rerun and the new exemptions are reviewed.
-- ci generates a fresh lockfile, so a newly published dependency version can
-  fail the vet job even without a code change. run `cargo vet` locally,
-  review the diff in `supply-chain/`, and commit it.
+- `Cargo.lock` is committed, so ci and local runs vet the exact same
+  versions. dependabot updates the lockfile together with the manifests.
 - prefer importing audits from trusted peers over adding exemptions:
   `cargo vet import <name> <url>`.
 - when a critical crate gets a real audit, record it in `audits.toml` and
