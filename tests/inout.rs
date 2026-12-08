@@ -152,10 +152,11 @@ fn tampered_tag() {
     let last = env_buf.len() - 1;
     env_buf[last] ^= 1;
 
-    let mut out = [0u8; 1];
+    let mut out = [0xaau8; 1];
     let mut aad_buf2 = [0u8; 2];
     assert_eq!(
         open_inout(&inf, kp.private(), &env_buf, b"", &mut aad_buf2, &mut out),
         Err(Error::Crypto)
     );
+    assert_eq!(out, [0u8; 1]);
 }
