@@ -148,6 +148,8 @@ do not use it for:
   not bound to the envelope.
 - metadata hiding, replay protection, multi-recipient encryption and key file
   formats are out of scope.
+- suites `0x01` and `0x02` framing is pinned by local vectors, not by an
+  independent source.
 - `export` does not authenticate the envelope. call `open` first.
 - the default is pq-only; hybrid is optional.
 

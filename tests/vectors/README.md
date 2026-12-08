@@ -15,6 +15,13 @@ this covers the ml-kem-768 kem and the aes-gcm-128 aead. it does **not**
 cover our kdf, shake128 (hpke kdf id 16), because the draft has no
 ml-kem-768 + shake128 + aes-gcm-128 vector.
 
+## cross-checks
+
+suite `0x01` is cross-checked by `hpke-rs` with the `libcrux` backend
+(`interop/tests/interop.rs`): hpke-rs opens an envelope produced here. that
+test does not cover suite `0x02`; no independent implementation is wired up
+for the x-wing suite.
+
 ## gaps
 
 - no official vector for suite `0x01` as a whole

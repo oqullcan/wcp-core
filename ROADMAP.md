@@ -54,6 +54,9 @@ changes. the groundwork below is done but does not unblock 1.0:
 - add release checklist and yank policy — done
 - audit or import audits for the critical crates (`hpke`, `ml-kem`, `x-wing`,
   `ml-dsa`, `zeroize`); `cargo vet` exemptions are not audits
+- independent vectors or a second implementation for suites `0x01` and `0x02`
+  (add them to the kat when a source exists: a shake128 vector in
+  `hpke-pq`, libcrux, or go `crypto/hpke`)
 - track the `hpke-pq` and `x-wing` drafts; update the kat vectors when they change
 - add api guardrails (semver-checks, public-api baseline, Send + Sync asserts) — done
   (`api.txt` is the baseline; regenerate it only for intentional api changes)
