@@ -2,6 +2,10 @@
 
 ## unreleased
 
+- document host responsibilities and the trust boundary.
+- property tests: parse roundtrip and open never panics.
+- interop: mutated envelopes are rejected by both implementations.
+- add a safe file output example.
 - `Error`: add `is_authentication()` and a stable `code()`.
 - add negative envelope tests: parse rejections, tamper matrix, key lengths,
   cross-suite opens.
