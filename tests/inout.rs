@@ -3,7 +3,7 @@
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
 use wcp_core::{
     ENC_LEN, Error, HEADER_LEN, KeyPair, TAG_LEN, info_into, open, open_inout, seal,
-    seal_inout_with_rng,
+    seal_inout_with_rng, seal_with_rng,
 };
 
 struct Fixed {
@@ -159,4 +159,89 @@ fn tampered_tag() {
         Err(Error::Crypto)
     );
     assert_eq!(out, [0u8; 1]);
+}
+
+#[test]
+fn boundary_lengths() {
+    let kp = KeyPair::from_ikm(&[0x33; 32]).unwrap();
+    let mut info_buf = [0u8; 64];
+    let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
+    let inf = &info_buf[..ilen];
+    // empty aad keeps the aad buffer at HEADER_LEN.
+    let aad = b"";
+
+    let mut cases = 0usize;
+
+    for &len in &[0usize, 1, 15, 16, 17, 64, 1024] {
+        let pt: Vec<u8> = (0..len).map(|i| i as u8).collect();
+        let exact = HEADER_LEN + ENC_LEN + len + TAG_LEN;
+
+        // seal into exact-1, exact and exact+1.
+        let mut sizes = vec![exact, exact + 1];
+        if exact > 0 {
+            sizes.push(exact - 1);
+        }
+        for size in sizes {
+            let mut aad_buf = [0u8; 2];
+            let mut out = vec![0u8; size];
+            // fresh rng per seal.
+            let mut rng = Fixed::new(vec![0x44; 32]);
+            let res =
+                seal_inout_with_rng(inf, kp.public(), &pt, aad, &mut aad_buf, &mut out, &mut rng);
+            if size < exact {
+                assert_eq!(res, Err(Error::BadLength), "seal len={len} size={size}");
+            } else {
+                assert_eq!(res, Ok(exact), "seal len={len} size={size}");
+            }
+            cases += 1;
+        }
+
+        // seal one exact envelope for the open checks.
+        let mut env = vec![0u8; exact];
+        let mut aad_buf = [0u8; 2];
+        let mut rng = Fixed::new(vec![0x44; 32]);
+        let n = seal_inout_with_rng(inf, kp.public(), &pt, aad, &mut aad_buf, &mut env, &mut rng)
+            .unwrap();
+        assert_eq!(n, exact);
+
+        // open with an exact-size output buffer.
+        let mut out = vec![0u8; len];
+        let mut aad_buf = [0u8; 2];
+        let m = open_inout(inf, kp.private(), &env, aad, &mut aad_buf, &mut out).unwrap();
+        assert_eq!(m, len);
+        assert_eq!(&out[..m], &pt[..]);
+        cases += 1;
+
+        // open with a too-small output buffer.
+        if len > 0 {
+            let mut small = vec![0u8; len - 1];
+            let mut aad_buf = [0u8; 2];
+            assert_eq!(
+                open_inout(inf, kp.private(), &env, aad, &mut aad_buf, &mut small),
+                Err(Error::BadLength)
+            );
+            cases += 1;
+        }
+
+        // a failed open clears the exact output buffer.
+        let mut bad = env.clone();
+        let last = bad.len() - 1;
+        bad[last] ^= 1;
+        let mut out = vec![0xaau8; len];
+        let mut aad_buf = [0u8; 2];
+        assert!(open_inout(inf, kp.private(), &bad, aad, &mut aad_buf, &mut out).is_err());
+        assert!(out.iter().all(|&b| b == 0), "open len={len} not cleared");
+        cases += 1;
+
+        // alloc equivalents.
+        let mut rng = Fixed::new(vec![0x44; 32]);
+        let env = seal_with_rng(inf, kp.public(), &pt, aad, &mut rng).unwrap();
+        assert_eq!(env.len(), exact);
+        assert_eq!(open(inf, kp.private(), &env, aad).unwrap(), pt);
+        cases += 1;
+    }
+
+    // 7 lengths x (3 seal sizes + open + too-small open + failed open + alloc).
+    // len 0 has no too-small open, so 7 * 7 - 1.
+    assert_eq!(cases, 48);
 }
