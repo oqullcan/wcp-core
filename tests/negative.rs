@@ -1,0 +1,181 @@
+#![cfg(feature = "std")]
+
+mod support;
+
+use support::field;
+
+use wcp_core::{
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PUBLIC_LEN, PrivateKey, PublicKey, TAG_LEN,
+    open, open_inout,
+};
+
+#[cfg(feature = "hybrid")]
+use wcp_core::hybrid;
+
+const ENV: &str = include_str!("data/env.txt");
+
+fn valid_envelope() -> Vec<u8> {
+    field(ENV, "enc")
+}
+
+/// header plus `body` zero bytes.
+fn framed(version: u8, suite: u8, body: usize) -> Vec<u8> {
+    let mut bytes = vec![version, suite];
+    bytes.extend(vec![0u8; body]);
+    bytes
+}
+
+#[test]
+fn parse_rejections() {
+    let min = HEADER_LEN + ENC_LEN + TAG_LEN;
+    let cases: [(&str, Vec<u8>, Error); 10] = [
+        ("empty", vec![], Error::BadLength),
+        ("one byte", vec![0x01], Error::BadLength),
+        ("header only", vec![0x01, 0x01], Error::BadLength),
+        ("version 0", framed(0x00, 0x01, 64), Error::BadVersion),
+        ("version 2", framed(0x02, 0x01, 64), Error::BadVersion),
+        ("suite 0", framed(0x01, 0x00, 64), Error::BadSuite),
+        ("suite 3", framed(0x01, 0x03, 64), Error::BadSuite),
+        ("suite 0x80", framed(0x01, 0x80, 64), Error::BadSuite),
+        (
+            "one byte short",
+            framed(0x01, 0x01, min - 1 - HEADER_LEN),
+            Error::BadLength,
+        ),
+        (
+            "bad version before bad suite",
+            framed(0x00, 0x00, 64),
+            Error::BadVersion,
+        ),
+    ];
+
+    for (name, bytes, expected) in cases {
+        assert_eq!(Envelope::parse(&bytes).unwrap_err(), expected, "{name}");
+    }
+}
+
+/// `open` must fail with `Crypto`, and `open_inout` must fail the same way and
+/// leave its output buffer zeroed (sized exactly, so every byte is covered).
+fn assert_crypto(name: &str, info: &[u8], sk: &PrivateKey, aad: &[u8], bytes: &[u8]) {
+    assert_eq!(open(info, sk, bytes, aad), Err(Error::Crypto), "{name}");
+
+    let env = Envelope::parse(bytes).expect("tampered envelope still parses");
+    let out_len = env.ct().len() - TAG_LEN;
+    let mut out = vec![0xaa; out_len];
+    let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+
+    assert_eq!(
+        open_inout(info, sk, bytes, aad, &mut aad_buf, &mut out),
+        Err(Error::Crypto),
+        "{name}"
+    );
+    assert!(out.iter().all(|&b| b == 0), "{name}: output not zeroed");
+}
+
+#[test]
+fn tamper_matrix() {
+    let sk = PrivateKey::from_seed(&field(ENV, "sk")).unwrap();
+    let info = field(ENV, "info");
+    let aad = field(ENV, "aad");
+    let base = valid_envelope();
+    let len = base.len();
+    let tag_start = len - TAG_LEN;
+
+    let mut version = base.clone();
+    version[0] ^= 0x01;
+    assert_eq!(
+        open(&info, &sk, &version, &aad),
+        Err(Error::BadVersion),
+        "version"
+    );
+
+    let mut suite = base.clone();
+    suite[1] ^= 0x01;
+    assert_eq!(
+        open(&info, &sk, &suite, &aad),
+        Err(Error::BadSuite),
+        "suite"
+    );
+
+    let flips: [(&str, usize); 5] = [
+        ("first enc", HEADER_LEN),
+        ("last enc", HEADER_LEN + ENC_LEN - 1),
+        ("first ct", HEADER_LEN + ENC_LEN),
+        ("last ct", tag_start - 1),
+        ("last tag", len - 1),
+    ];
+    for (name, index) in flips {
+        let mut bytes = base.clone();
+        bytes[index] ^= 0x01;
+        assert_crypto(name, &info, &sk, &aad, &bytes);
+    }
+
+    assert_crypto("truncated", &info, &sk, &aad, &base[..len - 1]);
+
+    let mut appended = base.clone();
+    appended.push(0x00);
+    assert_crypto("appended", &info, &sk, &aad, &appended);
+}
+
+#[test]
+fn key_negatives() {
+    assert_eq!(PublicKey::from_bytes(&[]), Err(Error::BadLength));
+    assert_eq!(
+        PublicKey::from_bytes(&[0u8; PUBLIC_LEN - 1]),
+        Err(Error::BadLength)
+    );
+    assert_eq!(
+        PublicKey::from_bytes(&[0u8; PUBLIC_LEN + 1]),
+        Err(Error::BadLength)
+    );
+    assert_eq!(
+        PublicKey::from_bytes(&[0xff; PUBLIC_LEN]),
+        Err(Error::BadKey)
+    );
+
+    for len in [0usize, 63, 65] {
+        assert_eq!(
+            PrivateKey::from_seed(&vec![0u8; len]).err(),
+            Some(Error::BadLength),
+            "seed len {len}"
+        );
+    }
+
+    assert_eq!(KeyPair::from_ikm(&[0u8; 31]).err(), Some(Error::BadLength));
+}
+
+#[cfg(feature = "hybrid")]
+#[test]
+fn hybrid_negatives() {
+    let data = include_str!("data/hybrid.txt");
+    let env = field(data, "ENV");
+    let info = field(data, "INFO");
+    let sk = hybrid::PrivateKey::from_seed(&field(data, "SK")).unwrap();
+
+    let parsed = Envelope::parse(&env).expect("suite-2 envelope parses");
+    assert_eq!(parsed.suite(), hybrid::SUITE);
+
+    let mut bad = env.clone();
+    let last = bad.len() - 1;
+    bad[last] ^= 0x01;
+    assert_eq!(
+        hybrid::open(&info, &sk, &bad, b""),
+        Err(Error::Crypto),
+        "flipped tag"
+    );
+
+    let base_sk = PrivateKey::from_seed(&field(ENV, "sk")).unwrap();
+    assert_eq!(
+        open(&info, &base_sk, &env, b""),
+        Err(Error::BadSuite),
+        "base open on suite 2"
+    );
+
+    let suite1 = valid_envelope();
+    let suite1_info = field(ENV, "info");
+    assert_eq!(
+        hybrid::open(&suite1_info, &sk, &suite1, b""),
+        Err(Error::BadSuite),
+        "hybrid open on suite 1"
+    );
+}
