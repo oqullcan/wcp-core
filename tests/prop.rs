@@ -2,8 +2,8 @@
 
 use proptest::prelude::*;
 use wcp_core::{
-    ENC_LEN, Envelope, HEADER_LEN, KeyPair, Psk, TAG_LEN, VERSION, info, open, open_psk, seal,
-    seal_psk,
+    ENC_LEN, Envelope, HEADER_LEN, KeyPair, Psk, TAG_LEN, VERSION, info, open, open_inout,
+    open_psk, seal, seal_psk,
 };
 
 proptest! {
@@ -27,6 +27,29 @@ proptest! {
             prop_assert!(env.ct().len() >= TAG_LEN);
             prop_assert_eq!(HEADER_LEN + env.enc().len() + env.ct().len(), data.len());
         }
+    }
+
+    #[test]
+    fn parse_roundtrip(data in prop::collection::vec(any::<u8>(), 0..4096)) {
+        if let Ok(env) = Envelope::parse(&data) {
+            prop_assert_eq!(env.encode(), data);
+        }
+    }
+
+    #[test]
+    fn open_never_panics(
+        env in prop::collection::vec(any::<u8>(), 0..2048),
+        seed in prop::collection::vec(any::<u8>(), 32..128),
+        inf in prop::collection::vec(any::<u8>(), 0..64),
+        aad in prop::collection::vec(any::<u8>(), 0..64),
+    ) {
+        let keys = KeyPair::from_ikm(&seed).unwrap();
+        let psk = Psk::new(&[1; 32], b"id").unwrap();
+        let _ = open(&inf, keys.private(), &env, &aad);
+        let _ = open_psk(&inf, keys.private(), &psk, &env, &aad);
+        let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+        let mut out = [0u8; 16];
+        let _ = open_inout(&inf, keys.private(), &env, &aad, &mut aad_buf, &mut out);
     }
 
     #[test]
