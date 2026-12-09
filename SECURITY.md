@@ -47,6 +47,18 @@ crates and the process to replace exemptions with imported audits.
 - known advisory: `proc-macro-error2` is unmaintained (RUSTSEC-2026-0173), a
   build-time transitive dependency with no fixed upgrade yet.
 
+## what this protects
+
+- confidentiality, integrity and post-quantum kem resistance for the
+  envelope payload.
+- no forward secrecy: a compromised recipient seed decrypts past envelopes.
+- `export` does not authenticate the envelope. call `open` first.
+- metadata is visible: version, suite and plaintext length, but no recipient
+  identifier. see the spec.
+- the kem is post-quantum; the symmetric layer is 128-bit.
+- a wrong key and a tampered ciphertext both return `crypto`, so the error
+  does not say which happened.
+
 ## design notes
 
 - no custom crypto; primitives come from hpke 0.15.2.

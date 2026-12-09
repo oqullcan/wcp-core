@@ -152,6 +152,9 @@ do not use it for:
 - suites `0x01` and `0x02` framing is pinned by local vectors, not by an
   independent source.
 - ciphertext length reveals plaintext length; no padding is applied.
+- the envelope reveals version, suite, and plaintext length.
+- the observer view is collected in the metadata table in the
+  [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
 - `export` does not authenticate the envelope. call `open` first.
 - the default is pq-only; hybrid is optional.
 - no forward secrecy: a compromised recipient seed decrypts past envelopes.

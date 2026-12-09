@@ -145,6 +145,19 @@ feature is an alias for `alloc`; randomness always comes from the caller when
 no panic on untrusted input: envelope, key, info and psk lengths are checked
 before they reach hpke.
 
+## limits
+
+| item | cap |
+| --- | --- |
+| `info` | `u16::MAX` bytes |
+| psk key | `u16::MAX` bytes |
+| psk id | `u16::MAX` bytes |
+| public key (suite 1 / 2) | 1184 / 1216 bytes |
+| private seed (suite 1 / 2) | 64 / 32 bytes |
+| `enc` (suite 1 / 2) | 1088 / 1120 bytes |
+| tag | 16 bytes |
+| header | 2 bytes |
+
 ## threat model
 
 provides confidentiality, integrity and post-quantum kem resistance.
@@ -155,22 +168,28 @@ the sender. traffic analysis and replay handling belong to the caller.
 no forward secrecy: compromise of the recipient private seed decrypts every
 previously recorded envelope for that key.
 
+## what an observer sees
+
+all of this is visible without any key:
+
+| bytes | content |
+| --- | --- |
+| 0-1 | version and suite (suite `0x02` shows hybrid is in use) |
+| 2 .. 2+enc | `enc`: fixed random 1088 bytes (suite 1) or 1120 (suite 2), no recipient identifier |
+| rest | `ct`: exactly plaintext length + 16 bytes |
+
+- no recipient public key or tag appears in the envelope.
+- the length of `ct` reveals the plaintext length.
+
 ## design notes
 
-age 0.13 uses hkdf-sha256 with explicit labels (`header`, `payload`),
-hmac-sha256 over the header, and chacha20-poly1305 for the payload stream in
-64 kib chunks. its post-quantum recipient uses hpke base mode with
-`XWingRejectNonContrib` (ml-kem-768 + x25519), hkdf-sha256 and
-chacha20-poly1305.
-
-filippo's nsa advisory reading: move off 256-bit ecc, move to ml-kem and
-ml-dsa quickly, treat rsa-3072 and p-384 as stopgaps, and use
-x25519mlkem768 hybrid where a transition is needed.
-
-this library takes the explicit-label and authenticated-header ideas. the
-header is bound into the aead aad, so a separate hmac is not duplicated.
-classic asymmetric crypto stays out of the default path; hybrid support is
-available as a non-default option (`hybrid` feature).
+- the header is bound into the aead aad, so a separate header mac is not
+  needed.
+- hpke owns the key schedule and its domain separation; the suite byte is
+  authenticated as part of the header.
+- classic asymmetric crypto stays out of the default path. hybrid support is
+  a non-default option (`hybrid` feature) for transition interop.
+- the kem is post-quantum; the symmetric layer is 128-bit.
 
 ## draft tracking
 
@@ -191,6 +210,18 @@ when a draft changes the wire format:
     major series. removal only in a major release, announced one minor
     ahead in the roadmap and changelog.
 - update the kat vectors and the changelog in the same change.
+
+## suite lifecycle
+
+a suite moves through these stages. this is policy, not a promise of dates.
+
+1. experimental: behind a feature, with vectors, and not the default.
+2. default: remains the default for at least one minor release.
+3. deprecated: the superseded api is marked as such, but still works.
+4. removed: only after the support window in "draft tracking".
+
+decryption support stays longer than encryption: a suite may stop sealing
+before it stops opening old envelopes.
 
 ## standards alignment
 

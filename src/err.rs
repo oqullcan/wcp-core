@@ -27,6 +27,11 @@ pub enum Error {
     /// invalid signature.
     BadSignature,
     /// crypto operation failed.
+    ///
+    /// deliberately merges wrong key, bad tag, wrong aad and tampering, so the
+    /// error cannot be used as a decryption oracle.
+    ///
+    /// `export` failures are not authentication.
     Crypto,
 }
 
