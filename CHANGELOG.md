@@ -2,6 +2,15 @@
 
 ## unreleased
 
+- use checked length arithmetic when sealing and zero the buffer if the aead
+  fails.
+- return `bad key` instead of panicking when a serialized key size differs.
+- test that the suite's enc length matches the kem's.
+- test that a repeated rng state repeats envelopes, and that advancing differs.
+- test that `export` succeeds on a tampered envelope and that `Psk` debug
+  redacts its key.
+- docs: allocation limits, a crypto misuse checklist and a crypto review
+  checklist.
 - document host responsibilities and the trust boundary.
 - property tests: parse roundtrip and open never panics.
 - interop: mutated envelopes are rejected by both implementations.
