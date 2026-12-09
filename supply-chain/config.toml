@@ -636,15 +636,15 @@ version = "1.0.28"
 criteria = "safe-to-deploy"
 
 [[exemptions.serde]]
-version = "1.0.229"
+version = "1.0.230"
 criteria = "safe-to-run"
 
 [[exemptions.serde_core]]
-version = "1.0.229"
+version = "1.0.230"
 criteria = "safe-to-run"
 
 [[exemptions.serde_derive]]
-version = "1.0.229"
+version = "1.0.230"
 criteria = "safe-to-run"
 
 [[exemptions.serde_json]]
@@ -762,10 +762,6 @@ criteria = "safe-to-run"
 [[exemptions.wasm-bindgen-shared]]
 version = "0.2.130"
 criteria = "safe-to-run"
-
-[[exemptions.wcp-core]]
-version = "0.11.4"
-criteria = "safe-to-deploy"
 
 [[exemptions.web-sys]]
 version = "0.3.107"
