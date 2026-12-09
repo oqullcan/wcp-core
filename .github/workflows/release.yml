@@ -47,6 +47,14 @@ jobs:
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wcp-core") | .version')
           test "v$version" = "${{ github.ref_name }}"
+      - name: tag points at the version bump
+        run: |
+          current=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wcp-core") | .version')
+          previous=$(git show "$GITHUB_SHA^:Cargo.toml" | awk '/^\[package\]/{p=1; next} /^\[/{p=0} p && /^version = /{gsub(/"/, "", $3); print $3; exit}')
+          if [ "$current" = "$previous" ]; then
+            echo "tag commit does not bump the version ($current), tag the release commit"
+            exit 1
+          fi
       - run: cargo test --workspace --all-features
       - run: cargo package
       # a rerun after a manual publish must not fail on an existing version

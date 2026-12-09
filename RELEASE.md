@@ -39,7 +39,10 @@
     annotated but cannot verify the signature, because the runner has no
     public key of the signer. it also checks that the tag equals
     `v<cargo version>`, that the commit is on `main`, and that the `ci`
-    workflow passed for it.
+    workflow passed for it. the tag must point at the release commit (the
+    one that bumped the version and updated the changelog), not a later
+    commit; the workflow enforces this by requiring the tagged commit to
+    change the version from its parent.
 16. verify the crate on crates.io and the build on docs.rs.
 
 ## trusted publishing

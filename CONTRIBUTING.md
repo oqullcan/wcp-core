@@ -60,6 +60,16 @@ before tagging:
 for i in $(seq 1 10); do cargo test --all-features --test prop --test prop_hybrid || break; done
 ```
 
+## commits
+
+- subject: lowercase imperative, optional `scope:` prefix (`env`, `key`,
+  `sig`, `hybrid`, `spec`, `ci`, `release`). no type prefixes like `feat` or
+  `fix`.
+- body explains why, and the compatibility effect.
+- the changelog line belongs in the same commit as the change, not a later
+  "record changes" commit.
+- a wire or parser fix ships with its regression vector in the same commit.
+
 ## pull requests
 
 - keep changes small and reversible.
