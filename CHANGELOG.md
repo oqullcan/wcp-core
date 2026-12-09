@@ -9,6 +9,12 @@
 - seed the fuzz corpora from the committed vectors.
 - exercise the committed vectors through every public api.
 - readme: ciphertext length reveals plaintext length.
+- spec: document the observer-visible fields, the limits table and the suite
+  lifecycle; consolidate the threat model in security.md.
+- release: require the tag to point at the version-bump commit.
+- tests: share the vector field helper and assert the kem shared secret and
+  every export value.
+- benches: add a payload-size sweep with throughput.
 
 ## 0.13.0
 
@@ -215,7 +221,7 @@ breaking api cleanup ahead of 1.0:
 
 - raise msrv to 1.100 and update ci matrix.
 - confirm dependencies at latest compatible versions.
-- document age-inspired header binding and nsa advisory reading in spec.md.
+- document header binding and the post-quantum advisory reading in spec.md.
 - add optional x25519mlkem768 hybrid mode to roadmap.
 
 ## 0.3.0
