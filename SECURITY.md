@@ -31,6 +31,19 @@ keep the current msrv.
 the hpke-rs interop test lives in a separate workspace member because that
 dependency needs a newer toolchain.
 
+## crypto misuse checklist
+
+- never call a `*_with_rng` function twice with the same rng state; the rng is
+  the only source of ephemeral and nonce uniqueness.
+- bind the mode (base vs psk) and the application context in `info` or `aad`;
+  the mode is not on the wire.
+- treat `crypto` uniformly; never distinguish wrong key, bad tag, wrong aad or
+  tampering in logs or responses.
+- `export` is not authentication. call `open` first.
+- `aad` is authenticated but not encrypted. keep it non-secret and stable.
+- never log a `PrivateKey`, a `Psk` key, or seed bytes.
+- use one suite per deployment and reject suites the build does not enable.
+
 ## supply chain
 
 `cargo vet` runs in ci. its exemptions are **not audits**: they record trusted

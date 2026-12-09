@@ -70,6 +70,16 @@ for i in $(seq 1 10); do cargo test --all-features --test prop --test prop_hybri
   "record changes" commit.
 - a wire or parser fix ships with its regression vector in the same commit.
 
+## reviewing crypto changes
+
+- does the regression test fail on the parent commit and pass after?
+- does a parse boundary return a typed error instead of skipping?
+- are lengths checked before allocation or slice arithmetic?
+- if accepted bytes change, are spec, kat and changelog in the same commit?
+- is the default pq path unaffected, or was the full kat rerun?
+- do errors and `Debug` output avoid key material and secret-dependent
+  branches?
+
 ## pull requests
 
 - keep changes small and reversible.

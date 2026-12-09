@@ -197,6 +197,11 @@ before they reach hpke.
 | tag | 16 bytes |
 | header | 2 bytes |
 
+- envelope length is attacker-controlled. `open` and `seal` allocate
+  proportionally to it; use the inout api for bounded memory.
+- the `u16` caps are wire limits, not recommended sizes. use a 32-byte psk key
+  and short ids and contexts.
+
 ## threat model
 
 provides confidentiality, integrity and post-quantum kem resistance.
