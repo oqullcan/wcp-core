@@ -38,7 +38,7 @@ apis that any project can call.
     std/alloc/getrandom optional.
 
 ## tooling
-- msrv 1.100, edition 2024, MIT OR Apache-2.0.
+- msrv 1.89, edition 2024, MIT OR Apache-2.0.
 - dependencies stay at latest compatible versions; review and rerun kat on bumps.
 - fmt, clippy -D warnings, test --all-features, check --no-default-features,
   cargo deny/audit, publish --dry-run.

@@ -47,6 +47,12 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
         if: matrix.toolchain == 'stable'
+      - run: cargo check --no-default-features --features hybrid
+        if: matrix.toolchain == 'stable'
+      - run: cargo test --no-default-features --features hybrid
+        if: matrix.toolchain == 'stable'
+      - run: cargo check --no-default-features --features hybrid --target wasm32-unknown-unknown
+        if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --target thumbv7em-none-eabihf
         if: matrix.toolchain == 'stable'
       - run: cargo check --all-features --target i686-unknown-linux-gnu

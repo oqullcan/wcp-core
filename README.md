@@ -125,7 +125,7 @@ see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
 - `alloc`: heap APIs such as `seal_with_rng`, `open`, `info` and `Psk`.
 - `wasm`: alias for `alloc`, for wasm32 builds; the caller supplies the rng.
 - `sig`: optional ML-DSA-65 signatures.
-- `hybrid`: optional X-Wing (X25519 + ML-KEM-768) suite.
+- `hybrid`: optional X-Wing (X25519 + ML-KEM-768) suite; does not enable `alloc`.
 
 no feature adds classical asymmetric crypto to the default path. hpke's
 mlkem feature still pulls x-wing (and therefore x25519-dalek) in transitively

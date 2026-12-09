@@ -67,6 +67,61 @@ fn no_alloc_roundtrip() {
     export(inf, kp.private(), &env[..n], b"ctx", &mut secret).unwrap();
 }
 
+#[cfg(feature = "hybrid")]
+#[test]
+fn no_alloc_hybrid_roundtrip() {
+    use wcp_core::hybrid::{
+        ENC_LEN as HYBRID_ENC_LEN, KeyPair as HybridKeyPair, open_inout as hybrid_open,
+        seal_inout_with_rng as hybrid_seal,
+    };
+
+    let kp = HybridKeyPair::from_ikm(&[0x32; 32]).unwrap();
+    let pt = b"payload";
+    let mut aad_buf = [0u8; 2];
+    let mut env = [0u8; HEADER_LEN + HYBRID_ENC_LEN + 7 + TAG_LEN];
+    let mut rng = Fixed {
+        bytes: [0x42; 32],
+        pos: 0,
+    };
+    let n = hybrid_seal(
+        b"info",
+        kp.public(),
+        pt,
+        b"",
+        &mut aad_buf,
+        &mut env,
+        &mut rng,
+    )
+    .unwrap();
+
+    let mut out = [0u8; 7];
+    let mut aad_buf = [0u8; 2];
+    let m = hybrid_open(
+        b"info",
+        kp.private(),
+        &env[..n],
+        b"",
+        &mut aad_buf,
+        &mut out,
+    )
+    .unwrap();
+    assert_eq!(&out[..m], pt);
+
+    env[n - 1] ^= 1;
+    let mut aad_buf = [0u8; 2];
+    assert!(
+        hybrid_open(
+            b"info",
+            kp.private(),
+            &env[..n],
+            b"",
+            &mut aad_buf,
+            &mut out
+        )
+        .is_err()
+    );
+}
+
 #[test]
 fn no_alloc_errors() {
     assert_eq!(PublicKey::from_bytes(&[0; 5]), Err(Error::BadLength));

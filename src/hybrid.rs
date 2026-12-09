@@ -7,10 +7,9 @@ use zeroize::Zeroize;
 use crate::env::seal_base_sys;
 #[cfg(feature = "std")]
 use crate::env::seal_psk_base_sys;
-use crate::env::{
-    Envelope, Psk, export_base, export_psk_base, open_base, open_inout_base, open_psk_base,
-    seal_base, seal_inout_base, seal_psk_base,
-};
+use crate::env::{Envelope, export_base, open_inout_base, seal_inout_base};
+#[cfg(feature = "alloc")]
+use crate::env::{Psk, export_psk_base, open_base, open_psk_base, seal_base, seal_psk_base};
 use crate::{Error, Suite};
 
 #[cfg(feature = "alloc")]
@@ -143,6 +142,7 @@ impl KeyPair {
     /// # Panics
     /// Panics if the system rng fails.
     #[cfg(feature = "std")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
     pub fn generate() -> Self {
         let (sk, pk) = <Kem as KemTrait>::gen_keypair();
         Self::from_hpke(sk, pk)
@@ -208,6 +208,7 @@ impl KeyPair {
 
 /// seal with caller-provided randomness.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
 /// # Examples
 ///
@@ -248,6 +249,7 @@ pub fn seal_with_rng(
 /// # Panics
 /// Panics if the system rng fails.
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 ///
 /// # Examples
 ///
@@ -265,6 +267,7 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 
 /// open an envelope.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
 /// # Examples
 ///
@@ -313,6 +316,7 @@ pub fn export(
 
 /// seal with a pre-shared key and caller-provided randomness.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
 /// # Examples
 ///
@@ -355,6 +359,7 @@ pub fn seal_psk_with_rng(
 /// # Panics
 /// Panics if the system rng fails.
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 ///
 /// # Examples
 ///
@@ -379,6 +384,7 @@ pub fn seal_psk(
 
 /// open a psk envelope.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
 /// # Examples
 ///
@@ -409,6 +415,7 @@ pub fn open_psk(
 ///
 /// like `export`, the hpke exporter does not authenticate the ciphertext.
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
 /// # Examples
 ///
