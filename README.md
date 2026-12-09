@@ -90,12 +90,13 @@ is not encoded in the envelope, so bind it in `info` when mixing modes.
 
 with `--features hybrid`, suite `0x02` is available under `hybrid`: x-wing
 (x25519 + ml-kem-768, draft-06). it is a non-default transitional option for
-interop; the default path stays pure ml-kem.
+interop; the default path stays pure ml-kem. `hybrid-inout` enables the same
+suite without `alloc`.
 
 - base: `hybrid::seal`, `hybrid::seal_with_rng`, `hybrid::open`, `hybrid::export`
 - psk: `hybrid::seal_psk`, `hybrid::seal_psk_with_rng`, `hybrid::open_psk`,
   `hybrid::export_psk`
-- no alloc: `hybrid::seal_inout_with_rng`, `hybrid::open_inout`
+- no alloc (`hybrid-inout`): `hybrid::seal_inout_with_rng`, `hybrid::open_inout`
 
 as in base mode, the psk mode is not encoded in the envelope; bind it in
 `info` when mixing modes.
@@ -125,7 +126,10 @@ see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
 - `alloc`: heap APIs such as `seal_with_rng`, `open`, `info` and `Psk`.
 - `wasm`: alias for `alloc`, for wasm32 builds; the caller supplies the rng.
 - `sig`: optional ML-DSA-65 signatures.
-- `hybrid`: optional X-Wing (X25519 + ML-KEM-768) suite; does not enable `alloc`.
+- `hybrid`: optional X-Wing (X25519 + ML-KEM-768) suite, including its alloc
+  APIs; enables `hybrid-inout`.
+- `hybrid-inout`: the X-Wing suite's inout, export and key APIs without
+  `alloc`.
 
 no feature adds classical asymmetric crypto to the default path. hpke's
 mlkem feature still pulls x-wing (and therefore x25519-dalek) in transitively

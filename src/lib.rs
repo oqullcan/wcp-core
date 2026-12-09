@@ -28,8 +28,8 @@ pub mod env;
 /// error type.
 pub mod err;
 /// optional hybrid suite.
-#[cfg(feature = "hybrid")]
-#[cfg_attr(docsrs, doc(cfg(feature = "hybrid")))]
+#[cfg(feature = "hybrid-inout")]
+#[cfg_attr(docsrs, doc(cfg(any(feature = "hybrid", feature = "hybrid-inout"))))]
 pub mod hybrid;
 /// key types.
 pub mod key;
@@ -80,7 +80,7 @@ pub const HEADER: [u8; HEADER_LEN] = [VERSION, SUITE];
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Suite {
     MlKem768,
-    #[cfg(feature = "hybrid")]
+    #[cfg(feature = "hybrid-inout")]
     XWing,
 }
 
@@ -88,7 +88,7 @@ impl Suite {
     pub(crate) const fn id(self) -> u8 {
         match self {
             Self::MlKem768 => SUITE,
-            #[cfg(feature = "hybrid")]
+            #[cfg(feature = "hybrid-inout")]
             Self::XWing => crate::hybrid::SUITE,
         }
     }
@@ -96,7 +96,7 @@ impl Suite {
     pub(crate) const fn enc_len(self) -> usize {
         match self {
             Self::MlKem768 => ENC_LEN,
-            #[cfg(feature = "hybrid")]
+            #[cfg(feature = "hybrid-inout")]
             Self::XWing => crate::hybrid::ENC_LEN,
         }
     }
@@ -104,7 +104,7 @@ impl Suite {
     pub(crate) fn from_id(id: u8) -> Option<Self> {
         match id {
             SUITE => Some(Self::MlKem768),
-            #[cfg(feature = "hybrid")]
+            #[cfg(feature = "hybrid-inout")]
             x if x == crate::hybrid::SUITE => Some(Self::XWing),
             _ => None,
         }
@@ -112,7 +112,7 @@ impl Suite {
 }
 
 // suite ids must stay distinct, or from_id would shadow the hybrid arm.
-#[cfg(feature = "hybrid")]
+#[cfg(feature = "hybrid-inout")]
 const _: () = assert!(SUITE != crate::hybrid::SUITE);
 
 // internal hpke suite types, not part of the public api
@@ -131,7 +131,7 @@ mod tests {
             Suite::MlKem768.enc_len(),
             <<Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
         );
-        #[cfg(feature = "hybrid")]
+        #[cfg(feature = "hybrid-inout")]
         assert_eq!(
             Suite::XWing.enc_len(),
             <<crate::hybrid::Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
@@ -196,7 +196,7 @@ mod tests {
         if id == Suite::MlKem768.id() {
             return true;
         }
-        #[cfg(feature = "hybrid")]
+        #[cfg(feature = "hybrid-inout")]
         if id == crate::hybrid::SUITE {
             return true;
         }
@@ -214,7 +214,7 @@ mod tests {
         assert_eq!(kdf, <Kdf as hpke::kdf::Kdf>::KDF_ID, "suite 1 kdf id");
         assert_eq!(aead, <Aead as hpke::aead::Aead>::AEAD_ID, "suite 1 aead id");
 
-        #[cfg(feature = "hybrid")]
+        #[cfg(feature = "hybrid-inout")]
         {
             let id = Suite::XWing.id();
             assert_eq!(id, crate::hybrid::SUITE, "suite 2 id");

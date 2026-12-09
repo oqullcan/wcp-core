@@ -31,6 +31,7 @@
 - check the suite registry against the spec table in a unit test.
 - extract a shared test fixture for the base and hybrid suites.
 - check that the committed text vectors match their generator.
+- add `hybrid-inout` so the x-wing suite works without `alloc`.
 - centralize suite ids and encapsulated key lengths in one type (internal,
   api unchanged).
 - ci: run the test suite on linux, macos and windows.

@@ -67,7 +67,7 @@ fn no_alloc_roundtrip() {
     export(inf, kp.private(), &env[..n], b"ctx", &mut secret).unwrap();
 }
 
-#[cfg(feature = "hybrid")]
+#[cfg(feature = "hybrid-inout")]
 #[test]
 fn no_alloc_hybrid_roundtrip() {
     use wcp_core::hybrid::{
