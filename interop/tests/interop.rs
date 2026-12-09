@@ -1,6 +1,8 @@
-use hpke_rs::{Hpke, HpkePrivateKey, Mode, hpke_types::*};
+use hpke_rs::{Hpke, HpkePrivateKey, HpkePublicKey, Mode, hpke_types::*};
 use hpke_rs_libcrux::HpkeLibcrux;
-use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, info_into, open_inout, seal_inout_with_rng};
+use wcp_core::{
+    ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, hybrid, info_into, open_inout, seal_inout_with_rng,
+};
 
 struct TestRng {
     state: u8,
@@ -96,6 +98,72 @@ fn hpke_rs_opens_our_envelope() {
     )
     .unwrap();
     assert_eq!(&out_buf[..m], pt);
+}
+
+#[test]
+fn hpke_rs_and_wcp_core_agree_on_xwing_envelopes() {
+    let kp = hybrid::KeyPair::from_ikm(&[0x21; 32]).unwrap();
+    let mut info_buf = [0u8; 32];
+    let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
+    let info = &info_buf[..ilen];
+
+    let pt = b"hello";
+    let hpke = Hpke::<HpkeLibcrux>::new(
+        Mode::Base,
+        KemAlgorithm::XWingDraft06,
+        KdfAlgorithm::Shake128,
+        AeadAlgorithm::Aes128Gcm,
+    );
+    let sk = HpkePrivateKey::from(kp.private().as_seed().to_vec());
+    // the header is bound into the aad ahead of the caller aad.
+    let mut full_aad = vec![1u8, hybrid::SUITE];
+    full_aad.extend_from_slice(b"aad");
+
+    // wcp-core seals, hpke-rs opens.
+    let mut aad_buf = [0u8; HEADER_LEN + 3];
+    let mut env = [0u8; HEADER_LEN + hybrid::ENC_LEN + 5 + TAG_LEN];
+    let mut rng = TestRng::new();
+    let n = hybrid::seal_inout_with_rng(
+        info,
+        kp.public(),
+        pt,
+        b"aad",
+        &mut aad_buf,
+        &mut env,
+        &mut rng,
+    )
+    .unwrap();
+    let body_start = HEADER_LEN + hybrid::ENC_LEN;
+    let out = hpke
+        .open(
+            &env[HEADER_LEN..body_start],
+            &sk,
+            info,
+            &full_aad,
+            &env[body_start..n],
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+    assert_eq!(&out[..], pt);
+
+    // hpke-rs seals, wcp-core opens.
+    let pk = HpkePublicKey::from(kp.public().as_bytes().to_vec());
+    let mut hpke_sender = Hpke::<HpkeLibcrux>::new(
+        Mode::Base,
+        KemAlgorithm::XWingDraft06,
+        KdfAlgorithm::Shake128,
+        AeadAlgorithm::Aes128Gcm,
+    );
+    let (enc, ct) = hpke_sender
+        .seal(&pk, info, &full_aad, pt, None, None, None)
+        .unwrap();
+    let mut env = vec![1u8, hybrid::SUITE];
+    env.extend_from_slice(&enc);
+    env.extend_from_slice(&ct);
+    let opened = hybrid::open(info, kp.private(), &env, b"aad").unwrap();
+    assert_eq!(&opened[..], pt);
 }
 
 /// one mutation applied to a valid envelope.

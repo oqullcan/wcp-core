@@ -17,10 +17,10 @@ ml-kem-768 + shake128 + aes-gcm-128 vector.
 
 ## cross-checks
 
-suite `0x01` is cross-checked by `hpke-rs` with the `libcrux` backend
-(`interop/tests/interop.rs`): hpke-rs opens an envelope produced here. that
-test does not cover suite `0x02`; no independent implementation is wired up
-for the x-wing suite.
+suites `0x01` and `0x02` are cross-checked by `hpke-rs` with the `libcrux`
+backend (`interop/tests/interop.rs`): hpke-rs opens an envelope produced here,
+and for suite `0x02` (x-wing) the reverse also holds, hpke-rs seals and this
+library opens.
 
 ## gaps
 
