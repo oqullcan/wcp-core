@@ -1,5 +1,5 @@
 use hpke_rs::{Hpke, HpkePrivateKey, HpkePublicKey, Mode, hpke_types::*};
-use hpke_rs_libcrux::HpkeLibcrux;
+use hpke_rs_libcrux::{HpkeLibcrux, HpkeLibcruxPrng};
 use wcp_core::{
     ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, hybrid, info_into, open_inout, seal_inout_with_rng,
 };
@@ -268,4 +268,160 @@ fn hpke_rs_and_wcp_core_reject_mutated_envelopes() {
         assert!(!wcp_opens(&m), "wcp-core accepted a {name} mutation");
         assert!(!hpke_opens(&m), "hpke-rs accepted a {name} mutation");
     }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(DIGITS[(b >> 4) as usize] as char);
+        out.push(DIGITS[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn vector_text(
+    title: &str,
+    suite: u8,
+    ikm: &[u8],
+    prng_seed: [u8; 32],
+    info: &[u8],
+    aad: &[u8],
+    pt: &[u8],
+    sk: &[u8],
+    pk: &[u8],
+    envelope: &[u8],
+) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("# {title}, suite 0x{suite:02x}\n"));
+    out.push_str("# independent vector: sealed by hpke-rs with the libcrux backend\n");
+    out.push_str(&format!("# ikm={}\n", hex(ikm)));
+    out.push_str(&format!("# prng_seed={}\n", hex(&prng_seed)));
+    out.push_str(&format!("sk={}\n", hex(sk)));
+    out.push_str(&format!("pk={}\n", hex(pk)));
+    out.push_str(&format!("info={}\n", hex(info)));
+    out.push_str(&format!("aad={}\n", hex(aad)));
+    out.push_str(&format!("pt={}\n", hex(pt)));
+    out.push_str(&format!("enc={}\n", hex(envelope)));
+    out
+}
+
+/// regenerate `tests/data/kat-base.txt` and `tests/data/kat-hybrid.txt`.
+///
+/// run with:
+/// `cargo test -p interop --test interop generate_kat -- --ignored --nocapture`
+///
+/// fixed inputs, never change them without regenerating both files:
+/// - suite 0x01: ikm `0x5a` x 64, prng seed `0x31` x 32
+/// - suite 0x02: ikm `0x6b` x 32, prng seed `0x32` x 32
+/// - info: `wcp_core::info(b"kat", b"base" | b"hybrid")`
+/// - aad: `b"kat-aad"`, pt: `b"wcp kat plaintext"`
+///
+/// the prng is the libcrux hmac-drbg seeded with the fixed bytes, so the
+/// encapsulation is deterministic. each envelope is opened with wcp-core
+/// before it is written.
+#[test]
+#[ignore = "writes the committed kat vectors"]
+fn generate_kat() {
+    let info_base = wcp_core::info(b"kat", b"base").unwrap();
+    let info_hybrid = wcp_core::info(b"kat", b"hybrid").unwrap();
+    let aad = b"kat-aad";
+    let pt = b"wcp kat plaintext";
+
+    // suite 0x01: ml-kem-768 / shake128 / aes-gcm-128
+    let ikm = [0x5a; 64];
+    let prng_seed = [0x31; 32];
+    let mut hpke = Hpke::<HpkeLibcrux>::new_with_rng(
+        Mode::Base,
+        KemAlgorithm::MlKem768,
+        KdfAlgorithm::Shake128,
+        AeadAlgorithm::Aes128Gcm,
+        HpkeLibcruxPrng::from_seed(prng_seed),
+    );
+    let (sk, pk) = hpke.derive_key_pair(&ikm).unwrap().into_keys();
+    let mut full_aad = vec![1u8, wcp_core::SUITE];
+    full_aad.extend_from_slice(aad);
+    let (enc, ct) = hpke
+        .seal(&pk, &info_base, &full_aad, pt, None, None, None)
+        .unwrap();
+    let mut envelope = vec![1u8, wcp_core::SUITE];
+    envelope.extend_from_slice(&enc);
+    envelope.extend_from_slice(&ct);
+
+    let wcp_sk = wcp_core::PrivateKey::from_seed(sk.as_slice()).unwrap();
+    assert_eq!(
+        wcp_core::open(&info_base, &wcp_sk, &envelope, aad).unwrap(),
+        pt
+    );
+    assert_eq!(
+        wcp_core::KeyPair::from_seed(sk.as_slice())
+            .unwrap()
+            .public()
+            .as_bytes(),
+        pk.as_slice()
+    );
+
+    let base = vector_text(
+        "hpke-rs/libcrux base vector",
+        wcp_core::SUITE,
+        &ikm,
+        prng_seed,
+        &info_base,
+        aad,
+        pt,
+        sk.as_slice(),
+        pk.as_slice(),
+        &envelope,
+    );
+
+    // suite 0x02: x-wing / shake128 / aes-gcm-128
+    let ikm = [0x6b; 32];
+    let prng_seed = [0x32; 32];
+    let mut hpke = Hpke::<HpkeLibcrux>::new_with_rng(
+        Mode::Base,
+        KemAlgorithm::XWingDraft06,
+        KdfAlgorithm::Shake128,
+        AeadAlgorithm::Aes128Gcm,
+        HpkeLibcruxPrng::from_seed(prng_seed),
+    );
+    let (sk, pk) = hpke.derive_key_pair(&ikm).unwrap().into_keys();
+    let mut full_aad = vec![1u8, wcp_core::hybrid::SUITE];
+    full_aad.extend_from_slice(aad);
+    let (enc, ct) = hpke
+        .seal(&pk, &info_hybrid, &full_aad, pt, None, None, None)
+        .unwrap();
+    let mut envelope = vec![1u8, wcp_core::hybrid::SUITE];
+    envelope.extend_from_slice(&enc);
+    envelope.extend_from_slice(&ct);
+
+    let wcp_sk = wcp_core::hybrid::PrivateKey::from_seed(sk.as_slice()).unwrap();
+    assert_eq!(
+        wcp_core::hybrid::open(&info_hybrid, &wcp_sk, &envelope, aad).unwrap(),
+        pt
+    );
+    assert_eq!(
+        wcp_core::hybrid::KeyPair::from_seed(sk.as_slice())
+            .unwrap()
+            .public()
+            .as_bytes(),
+        pk.as_slice()
+    );
+
+    let hybrid = vector_text(
+        "hpke-rs/libcrux hybrid vector",
+        wcp_core::hybrid::SUITE,
+        &ikm,
+        prng_seed,
+        &info_hybrid,
+        aad,
+        pt,
+        sk.as_slice(),
+        pk.as_slice(),
+        &envelope,
+    );
+
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data");
+    std::fs::write(dir.join("kat-base.txt"), base).unwrap();
+    std::fs::write(dir.join("kat-hybrid.txt"), hybrid).unwrap();
 }

@@ -88,6 +88,49 @@ fn upstream_mlkem768_hkdf_sha256_aes128gcm() {
     // not exposed by its public api, so they are not asserted here.
 }
 
+// independent-implementation vector: sealed by hpke-rs with the libcrux
+// backend. see tests/vectors/README.md for provenance.
+#[test]
+fn independent_hpke_rs_kat_base() {
+    use wcp_core::{KeyPair, PrivateKey, open};
+
+    let data = include_str!("data/kat-base.txt");
+    let sk = PrivateKey::from_seed(&field(data, "sk")).unwrap();
+    assert_eq!(
+        KeyPair::from_seed(sk.as_seed())
+            .unwrap()
+            .public()
+            .as_bytes(),
+        field(data, "pk")
+    );
+    let env = field(data, "enc");
+    assert_eq!(
+        open(&field(data, "info"), &sk, &env, &field(data, "aad")).unwrap(),
+        field(data, "pt")
+    );
+}
+
+#[cfg(feature = "hybrid")]
+#[test]
+fn independent_hpke_rs_kat_hybrid() {
+    use wcp_core::hybrid::{KeyPair, PrivateKey, open};
+
+    let data = include_str!("data/kat-hybrid.txt");
+    let sk = PrivateKey::from_seed(&field(data, "sk")).unwrap();
+    assert_eq!(
+        KeyPair::from_seed(sk.as_seed())
+            .unwrap()
+            .public()
+            .as_bytes(),
+        field(data, "pk")
+    );
+    let env = field(data, "enc");
+    assert_eq!(
+        open(&field(data, "info"), &sk, &env, &field(data, "aad")).unwrap(),
+        field(data, "pt")
+    );
+}
+
 #[test]
 fn vector_source_metadata() {
     let v: serde_json::Value = serde_json::from_str(include_str!(
