@@ -73,16 +73,19 @@ fn generate() -> (String, String) {
 
 #[test]
 fn vectors_are_up_to_date() {
+    // a windows checkout can turn the committed files into crlf, while the
+    // generator always writes lf; compare normalized so only real drift fails.
+    let committed = |s: &str| s.replace("\r\n", "\n");
     let (env, hybrid) = generate();
     assert_eq!(
         env,
-        include_str!("data/env.txt"),
+        committed(include_str!("data/env.txt")),
         "tests/data/env.txt is stale; run `cargo test --all-features --test vectors_drift -- --ignored`"
     );
     #[cfg(feature = "hybrid")]
     assert_eq!(
         hybrid,
-        include_str!("data/hybrid.txt"),
+        committed(include_str!("data/hybrid.txt")),
         "tests/data/hybrid.txt is stale; run `cargo test --all-features --test vectors_drift -- --ignored`"
     );
 }
