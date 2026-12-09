@@ -1,6 +1,6 @@
 use hpke_rs::{Hpke, HpkePrivateKey, Mode, hpke_types::*};
 use hpke_rs_libcrux::HpkeLibcrux;
-use wcp_core::{KeyPair, info_into, open_inout, seal_inout_with_rng};
+use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, info_into, open_inout, seal_inout_with_rng};
 
 struct TestRng {
     state: u8,
@@ -96,4 +96,108 @@ fn hpke_rs_opens_our_envelope() {
     )
     .unwrap();
     assert_eq!(&out_buf[..m], pt);
+}
+
+/// one mutation applied to a valid envelope.
+#[derive(Clone, Copy)]
+enum Mutation {
+    /// xor `0xff` at this index.
+    Flip(usize),
+    /// drop the last byte.
+    Truncate,
+    /// append this byte.
+    Append(u8),
+}
+
+impl Mutation {
+    fn apply(self, env: &[u8]) -> Vec<u8> {
+        let mut out = env.to_vec();
+        match self {
+            Mutation::Flip(i) => out[i] ^= 0xff,
+            Mutation::Truncate => {
+                out.pop();
+            }
+            Mutation::Append(b) => out.push(b),
+        }
+        out
+    }
+}
+
+#[test]
+fn hpke_rs_and_wcp_core_reject_mutated_envelopes() {
+    let kp = KeyPair::from_ikm(&[0x21; 32]).unwrap();
+    let mut info_buf = [0u8; 32];
+    let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
+    let info = &info_buf[..ilen];
+
+    let pt = b"hello";
+    let mut aad_buf = [0u8; HEADER_LEN + 3];
+    let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+    let mut rng = TestRng::new();
+    let n = seal_inout_with_rng(
+        info,
+        kp.public(),
+        pt,
+        b"aad",
+        &mut aad_buf,
+        &mut env,
+        &mut rng,
+    )
+    .unwrap();
+    let env = &env[..n];
+    let body_start = HEADER_LEN + ENC_LEN;
+
+    let hpke = Hpke::<HpkeLibcrux>::new(
+        Mode::Base,
+        KemAlgorithm::MlKem768,
+        KdfAlgorithm::Shake128,
+        AeadAlgorithm::Aes128Gcm,
+    );
+    let sk = HpkePrivateKey::from(kp.private().as_seed().to_vec());
+
+    // wcp-core opens the envelope as-is.
+    let wcp_opens = |bytes: &[u8]| {
+        let mut out = [0u8; 5];
+        let mut aad = [0u8; HEADER_LEN + 3];
+        open_inout(info, kp.private(), bytes, b"aad", &mut aad, &mut out).is_ok()
+    };
+    // hpke-rs gets the enc/ct from the envelope and, as the header is bound
+    // into the aad, the header exactly as received followed by the caller aad.
+    let hpke_opens = |bytes: &[u8]| {
+        let mut aad = bytes[..HEADER_LEN].to_vec();
+        aad.extend_from_slice(b"aad");
+        hpke.open(
+            &bytes[HEADER_LEN..body_start],
+            &sk,
+            info,
+            &aad,
+            &bytes[body_start..],
+            None,
+            None,
+            None,
+        )
+        .is_ok()
+    };
+
+    // both accept the unmutated envelope.
+    assert!(wcp_opens(env), "wcp-core rejected the valid envelope");
+    assert!(hpke_opens(env), "hpke-rs rejected the valid envelope");
+
+    let mutations = [
+        ("version byte", Mutation::Flip(0)),
+        ("suite byte", Mutation::Flip(1)),
+        ("first enc byte", Mutation::Flip(HEADER_LEN)),
+        ("last enc byte", Mutation::Flip(body_start - 1)),
+        ("first ciphertext byte", Mutation::Flip(body_start)),
+        ("last ciphertext byte", Mutation::Flip(n - TAG_LEN - 1)),
+        ("last tag byte", Mutation::Flip(n - 1)),
+        ("truncated", Mutation::Truncate),
+        ("appended", Mutation::Append(0)),
+    ];
+
+    for (name, mutation) in mutations {
+        let m = mutation.apply(env);
+        assert!(!wcp_opens(&m), "wcp-core accepted a {name} mutation");
+        assert!(!hpke_opens(&m), "hpke-rs accepted a {name} mutation");
+    }
 }
