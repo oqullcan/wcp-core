@@ -9,6 +9,10 @@ fuzz_target!(|data: &[u8]| {
         let _ = env.suite();
         let _ = env.enc().len();
         let _ = env.ct().len();
+
+        // a successful parse must round-trip exactly
+        assert_eq!(env.encode(), data);
+        assert_eq!(Envelope::parse(&env.encode()).unwrap(), env);
     }
 
     let mut buf = [0u8; 64];

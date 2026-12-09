@@ -5,6 +5,17 @@
 - the latest `0.x` minor line is supported
 - older lines and `0.1.x` are unsupported
 
+### envelope compatibility
+
+- an envelope sealed by a released 1.x with a given (version, suite) opens in
+  later 1.x releases.
+- removing read support for a wire version only happens in a major release,
+  announced one minor ahead (this mirrors the policy in the draft tracking
+  section of the spec).
+- if opening an older envelope ever becomes risky, it may become an explicit
+  opt-in instead of the default. no such opt-in exists today.
+- before 1.0 there is no compatibility guarantee.
+
 ## reporting
 
 do not open public issues for vulnerabilities. report privately to the

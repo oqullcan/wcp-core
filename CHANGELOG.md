@@ -23,6 +23,11 @@
   cross-suite opens.
 - document the feature matrix and set `required-features` on test targets.
 - add boundary-length tests for the inout and alloc apis.
+- fuzz: assert the canonical parse roundtrip and that a failed open leaves no
+  plaintext in the output.
+- test that the committed text vectors match their documented schema.
+- share the deterministic test rng between the integration tests.
+- document the 1.x envelope compatibility promise.
 - centralize suite ids and encapsulated key lengths in one type (internal,
   api unchanged).
 - ci: run the test suite on linux, macos and windows.

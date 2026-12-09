@@ -1,5 +1,7 @@
 // shared helpers for the integration tests.
 
+pub mod rng;
+
 /// find a `key=value` line and hex-decode its value.
 ///
 /// splits on the first `=` and compares the whole key, so `sk` never matches `skRm`.

@@ -1,7 +1,10 @@
 #![cfg(feature = "std")]
 #![cfg(feature = "hybrid")]
 
-use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
+#[allow(dead_code)]
+mod support;
+
+use support::rng::Fixed;
 use wcp_core::{
     Error, HEADER_LEN, Psk, TAG_LEN,
     hybrid::{
@@ -10,37 +13,6 @@ use wcp_core::{
     },
     info, open, seal,
 };
-
-struct Fixed {
-    bytes: [u8; 32],
-    pos: usize,
-}
-
-impl TryRng for Fixed {
-    type Error = Infallible;
-
-    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
-        let mut b = [0u8; 4];
-        self.try_fill_bytes(&mut b)?;
-        Ok(u32::from_le_bytes(b))
-    }
-
-    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
-        let mut b = [0u8; 8];
-        self.try_fill_bytes(&mut b)?;
-        Ok(u64::from_le_bytes(b))
-    }
-
-    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
-        for b in dst {
-            *b = self.bytes[self.pos];
-            self.pos = (self.pos + 1) % self.bytes.len();
-        }
-        Ok(())
-    }
-}
-
-impl TryCryptoRng for Fixed {}
 
 #[test]
 fn roundtrip() {
@@ -174,10 +146,7 @@ fn keys() {
 fn fixed_vector() {
     let kp = KeyPair::from_ikm(&[0x66; 32]).unwrap();
     let inf = info(b"app", b"hybrid-vector").unwrap();
-    let mut rng = Fixed {
-        bytes: [0x77; 32],
-        pos: 0,
-    };
+    let mut rng = Fixed::new(vec![0x77; 32]);
     let env = wcp_core::hybrid::seal_with_rng(&inf, kp.public(), b"hello", b"", &mut rng).unwrap();
     assert_eq!(env.len(), 2 + ENC_LEN + 5 + 16);
     let data = include_str!("data/hybrid.txt");
@@ -213,10 +182,7 @@ fn psk_roundtrip() {
         b"secret"
     );
 
-    let mut rng = Fixed {
-        bytes: [0x55; 32],
-        pos: 0,
-    };
+    let mut rng = Fixed::new(vec![0x55; 32]);
     let env2 = seal_psk_with_rng(&inf, kp.public(), &psk, b"secret", b"aad", &mut rng).unwrap();
     assert_eq!(
         open_psk(&inf, kp.private(), &psk, &env2, b"aad").unwrap(),
@@ -292,10 +258,7 @@ fn inout_roundtrip() {
     let pt = b"payload";
     let mut aad_buf = [0u8; HEADER_LEN + 3];
     let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN];
-    let mut rng = Fixed {
-        bytes: [0x44; 32],
-        pos: 0,
-    };
+    let mut rng = Fixed::new(vec![0x44; 32]);
 
     let n = seal_inout_with_rng(
         &inf,
@@ -342,10 +305,7 @@ fn inout_buffer_errors() {
     let kp = KeyPair::from_ikm(&[0x55; 32]).unwrap();
     let inf = info(b"app", b"hybrid-inout").unwrap();
     let mut aad_buf = [0u8; HEADER_LEN];
-    let mut rng = Fixed {
-        bytes: [0x66; 32],
-        pos: 0,
-    };
+    let mut rng = Fixed::new(vec![0x66; 32]);
 
     assert_eq!(
         seal_inout_with_rng(

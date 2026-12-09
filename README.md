@@ -172,6 +172,9 @@ do not use it for:
 - no forward secrecy: a compromised recipient seed decrypts past envelopes.
 - the kem is post-quantum; the symmetric layer (aes-gcm-128, shake128) is
   128-bit classical security.
+- envelope compatibility (1.x envelopes open in later 1.x, removal only in a
+  major release, no guarantee before 1.0): see the
+  [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).
 
 post-quantum confidentiality and integrity only. no anonymity claim. see the
 [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).

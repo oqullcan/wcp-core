@@ -24,6 +24,10 @@ fuzz_target!(|data: &[u8]| {
         let _ = parsed.enc().len();
         let _ = parsed.ct().len();
         let _ = parsed.encode();
+
+        // a successful parse must round-trip exactly
+        assert_eq!(parsed.encode(), env);
+        assert_eq!(Envelope::parse(&parsed.encode()).unwrap(), parsed);
     }
 
     let Ok(kp) = KeyPair::from_ikm(&IKM) else {
@@ -48,6 +52,9 @@ fuzz_target!(|data: &[u8]| {
             let _ = parsed.suite();
             let _ = parsed.enc().len();
             let _ = parsed.ct().len();
+
+            assert_eq!(parsed.encode(), forced);
+            assert_eq!(Envelope::parse(&parsed.encode()).unwrap(), parsed);
         }
 
         let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
