@@ -171,8 +171,12 @@ impl KeyPair {
         let private = PrivateKey::from_seed(seed)?;
         let sk = private.hpke()?;
         let pk = <Kem as KemTrait>::sk_to_pk(&sk);
+        let bytes = pk.to_bytes();
+        if bytes.len() != PUBLIC_LEN {
+            return Err(Error::BadKey);
+        }
         let mut out = [0u8; PUBLIC_LEN];
-        out.copy_from_slice(pk.to_bytes().as_slice());
+        out.copy_from_slice(bytes.as_slice());
         Ok(Self {
             private,
             public: PublicKey(out),

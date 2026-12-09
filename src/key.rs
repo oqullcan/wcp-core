@@ -188,6 +188,9 @@ impl KeyPair {
             .map_err(|_| Error::BadKey)?;
         let pk = <Kem as KemTrait>::sk_to_pk(&sk);
         let bytes = pk.to_bytes();
+        if bytes.len() != PUBLIC_LEN {
+            return Err(Error::BadKey);
+        }
         let mut out = [0u8; PUBLIC_LEN];
         out.copy_from_slice(bytes.as_slice());
         Ok(Self {
