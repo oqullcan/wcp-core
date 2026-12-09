@@ -108,6 +108,10 @@ impl Suite {
     }
 }
 
+// suite ids must stay distinct, or from_id would shadow the hybrid arm.
+#[cfg(feature = "hybrid")]
+const _: () = assert!(SUITE != crate::hybrid::SUITE);
+
 // internal hpke suite types, not part of the public api
 pub(crate) type Kem = hpke::kem::MlKem768;
 pub(crate) type Kdf = hpke::kdf::KdfShake128;
