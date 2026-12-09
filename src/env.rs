@@ -261,10 +261,11 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
 ///
 /// on error, `out` is left in an unspecified state and must not be used.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn open_inout_base<K: KemTrait>(
+fn open_mode_inout_base<K: KemTrait>(
     suite: Suite,
     info: &[u8],
     sk: &K::PrivateKey,
+    mode: &OpModeR<'_, K>,
     env: &Envelope<'_>,
     aad: &[u8],
     aad_buf: &mut [u8],
@@ -281,7 +282,7 @@ pub(crate) fn open_inout_base<K: KemTrait>(
     let (body, tag_bytes) = env.ct().split_at(env.ct().len() - TAG_LEN);
     let tag = <hpke::aead::AeadTag<Aead> as Deserializable>::from_bytes(tag_bytes)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
-    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
+    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(mode, sk, &enc, info)?;
     let buffer =
         hpke::inout::InOutBuf::new(body, &mut out[..body.len()]).map_err(|_| Error::BadLength)?;
     if ctx.open_inout_detached(buffer, full, &tag).is_err() {
@@ -290,6 +291,19 @@ pub(crate) fn open_inout_base<K: KemTrait>(
         return Err(Error::Crypto);
     }
     Ok(body.len())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn open_inout_base<K: KemTrait>(
+    suite: Suite,
+    info: &[u8],
+    sk: &K::PrivateKey,
+    env: &Envelope<'_>,
+    aad: &[u8],
+    aad_buf: &mut [u8],
+    out: &mut [u8],
+) -> Result<usize, Error> {
+    open_mode_inout_base::<K>(suite, info, sk, &OpModeR::Base, env, aad, aad_buf, out)
 }
 
 #[cfg(feature = "alloc")]
@@ -330,13 +344,27 @@ pub(crate) fn open_base<K: KemTrait>(
     env: &Envelope<'_>,
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if env.suite() != suite.id() {
-        return Err(Error::BadSuite);
+    let mut aad_buf = full_aad(suite, aad);
+    let mut out = alloc::vec![0u8; env.ct().len().saturating_sub(TAG_LEN)];
+    match open_mode_inout_base::<K>(
+        suite,
+        info,
+        sk,
+        &OpModeR::Base,
+        env,
+        aad,
+        &mut aad_buf,
+        &mut out,
+    ) {
+        Ok(n) => {
+            out.truncate(n);
+            Ok(out)
+        }
+        Err(e) => {
+            out.zeroize();
+            Err(e)
+        }
     }
-    check_info(info)?;
-    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
-    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
-    Ok(ctx.open(env.ct(), &full_aad(suite, aad))?)
 }
 
 pub(crate) fn export_base<K: KemTrait>(
@@ -405,14 +433,28 @@ pub(crate) fn open_psk_base<K: KemTrait>(
     env: &Envelope<'_>,
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    check_info(info)?;
-    if env.suite() != suite.id() {
-        return Err(Error::BadSuite);
-    }
     let bundle = psk_bundle(psk)?;
-    let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
-    let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Psk(bundle), sk, &enc, info)?;
-    Ok(ctx.open(env.ct(), &full_aad(suite, aad))?)
+    let mut aad_buf = full_aad(suite, aad);
+    let mut out = alloc::vec![0u8; env.ct().len().saturating_sub(TAG_LEN)];
+    match open_mode_inout_base::<K>(
+        suite,
+        info,
+        sk,
+        &OpModeR::Psk(bundle),
+        env,
+        aad,
+        &mut aad_buf,
+        &mut out,
+    ) {
+        Ok(n) => {
+            out.truncate(n);
+            Ok(out)
+        }
+        Err(e) => {
+            out.zeroize();
+            Err(e)
+        }
+    }
 }
 
 #[cfg(feature = "alloc")]
