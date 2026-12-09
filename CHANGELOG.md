@@ -2,6 +2,11 @@
 
 ## unreleased
 
+- `Error`: add `is_authentication()` and a stable `code()`.
+- add negative envelope tests: parse rejections, tamper matrix, key lengths,
+  cross-suite opens.
+- document the feature matrix and set `required-features` on test targets.
+- add boundary-length tests for the inout and alloc apis.
 - centralize suite ids and encapsulated key lengths in one type (internal,
   api unchanged).
 - ci: run the test suite on linux, macos and windows.
