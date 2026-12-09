@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.14.0
 
 - add `Metadata` and `Envelope::metadata()`.
 - add `seal_inout_slice` and `open_inout_slice` with borrow-tied output.
@@ -32,6 +32,7 @@
 - extract a shared test fixture for the base and hybrid suites.
 - check that the committed text vectors match their generator.
 - add `hybrid-inout` so the x-wing suite works without `alloc`.
+- add independent hpke-rs/libcrux kat vectors for both suites.
 - centralize suite ids and encapsulated key lengths in one type (internal,
   api unchanged).
 - ci: run the test suite on linux, macos and windows.

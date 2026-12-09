@@ -23,6 +23,13 @@ exemption only:
 `wcp-core` itself is `audit-as-crates-io = false`: it is the crate under
 development, so it does not need an exemption on every release.
 
+## known advisory noise
+
+- `proc-macro-error2` 2.0.1 (RUSTSEC-2026-0173, unmaintained) enters only
+  through the `sig` build path (`hax-lib-macros` -> `hax-lib` -> `ml-dsa`).
+  it is a build-time proc macro, not shipped code, and no fixed upgrade
+  exists yet. revisit when `ml-dsa` or `hax-lib` drops it.
+
 ## workflow
 
 - a dependency update that changes versions makes `cargo vet --locked` fail
