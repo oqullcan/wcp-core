@@ -1,6 +1,6 @@
 use std::hint::black_box;
 
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
 use wcp_core::{
     ENC_LEN, Envelope, HEADER_LEN, KeyPair, TAG_LEN, export, info, open, open_inout,
@@ -170,6 +170,102 @@ fn suite(c: &mut Criterion) {
     group.finish();
 }
 
+const SIZES: &[usize] = &[0, 16, 1024, 65536, 1048576];
+
+// payload-size sweep: separates the fixed per-envelope kem cost from the
+// per-byte aead cost.
+fn size(c: &mut Criterion) {
+    let mut group = c.benchmark_group("size");
+
+    let keys = KeyPair::from_ikm(IKM).unwrap();
+    let info = info(b"bench", b"context").unwrap();
+    let mut rng = Fixed::new();
+
+    for &n in SIZES {
+        let payload = vec![0xa5u8; n];
+        group.throughput(Throughput::Bytes(n as u64));
+
+        group.bench_function(format!("seal_with_rng/{n}"), |b| {
+            b.iter(|| {
+                rng.reset();
+                seal_with_rng(
+                    black_box(&info),
+                    black_box(keys.public()),
+                    black_box(&payload),
+                    black_box(AAD),
+                    &mut rng,
+                )
+                .unwrap()
+            })
+        });
+
+        rng.reset();
+        let sealed = seal_with_rng(&info, keys.public(), &payload, AAD, &mut rng).unwrap();
+
+        group.bench_function(format!("open/{n}"), |b| {
+            b.iter(|| {
+                open(
+                    black_box(&info),
+                    keys.private(),
+                    black_box(&sealed),
+                    black_box(AAD),
+                )
+                .unwrap()
+            })
+        });
+
+        // buffers are allocated once per size, outside the timed loop.
+        let mut aad_buf = vec![0u8; HEADER_LEN + AAD.len()];
+        let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + n + TAG_LEN];
+        group.bench_function(format!("seal_inout_with_rng/{n}"), |b| {
+            b.iter(|| {
+                rng.reset();
+                seal_inout_with_rng(
+                    black_box(&info),
+                    keys.public(),
+                    black_box(&payload),
+                    black_box(AAD),
+                    &mut aad_buf,
+                    &mut env_buf,
+                    &mut rng,
+                )
+                .unwrap()
+            })
+        });
+
+        // make sure env_buf holds a valid envelope for open_inout.
+        rng.reset();
+        seal_inout_with_rng(
+            &info,
+            keys.public(),
+            &payload,
+            AAD,
+            &mut aad_buf,
+            &mut env_buf,
+            &mut rng,
+        )
+        .unwrap();
+
+        let mut aad_buf2 = vec![0u8; HEADER_LEN + AAD.len()];
+        let mut pt_buf = vec![0u8; n];
+        group.bench_function(format!("open_inout/{n}"), |b| {
+            b.iter(|| {
+                open_inout(
+                    black_box(&info),
+                    keys.private(),
+                    black_box(&env_buf),
+                    black_box(AAD),
+                    &mut aad_buf2,
+                    &mut pt_buf,
+                )
+                .unwrap()
+            })
+        });
+    }
+
+    group.finish();
+}
+
 #[cfg(feature = "hybrid")]
 fn hybrid(c: &mut Criterion) {
     use wcp_core::hybrid;
@@ -215,7 +311,7 @@ fn hybrid(c: &mut Criterion) {
 }
 
 #[cfg(feature = "hybrid")]
-criterion_group!(benches, suite, hybrid);
+criterion_group!(benches, suite, size, hybrid);
 #[cfg(not(feature = "hybrid"))]
-criterion_group!(benches, suite);
+criterion_group!(benches, suite, size);
 criterion_main!(benches);
