@@ -75,6 +75,10 @@ name = "psk"
 required-features = ["std"]
 
 [[example]]
+name = "safe_file_io"
+required-features = ["std"]
+
+[[example]]
 name = "hybrid"
 required-features = ["std", "hybrid"]
 
