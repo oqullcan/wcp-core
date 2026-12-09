@@ -137,4 +137,116 @@ mod tests {
             <<crate::hybrid::Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
         );
     }
+
+    // hpke kem/kdf/aead ids for the given suite id, from the SPEC registry table.
+    fn spec_suite_row(id: u8) -> Option<(u16, u16, u16)> {
+        for line in include_str!("../SPEC.md").lines() {
+            let rest = match line.strip_prefix("| `0x") {
+                Some(rest) => rest,
+                None => continue,
+            };
+            let row_id = match u8::from_str_radix(rest.split('`').next()?, 16) {
+                Ok(row_id) => row_id,
+                Err(_) => continue,
+            };
+            if row_id != id {
+                continue;
+            }
+            let last = line.rsplit('|').nth(1)?;
+            let mut ids = last
+                .split('`')
+                .filter_map(|t| t.trim().strip_prefix("0x"))
+                .filter_map(|t| u16::from_str_radix(t, 16).ok());
+            return Some((ids.next()?, ids.next()?, ids.next()?));
+        }
+        None
+    }
+
+    // enc length for the given suite id, from the SPEC bytes block.
+    fn spec_bytes(suite: u8) -> Option<usize> {
+        let mut block = false;
+        for line in include_str!("../SPEC.md").lines() {
+            if line.trim_start().starts_with("```") {
+                block = !block;
+                continue;
+            }
+            if !block {
+                continue;
+            }
+            let mut t = line.split_whitespace();
+            if t.next() != Some("1") {
+                continue;
+            }
+            let s = match t.next().and_then(|x| x.parse::<u8>().ok()) {
+                Some(s) => s,
+                None => continue,
+            };
+            let enc = match t.next().and_then(|x| x.parse::<usize>().ok()) {
+                Some(enc) => enc,
+                None => continue,
+            };
+            if s == suite {
+                return Some(enc);
+            }
+        }
+        None
+    }
+
+    fn is_known(id: u8) -> bool {
+        if id == Suite::MlKem768.id() {
+            return true;
+        }
+        #[cfg(feature = "hybrid")]
+        if id == crate::hybrid::SUITE {
+            return true;
+        }
+        false
+    }
+
+    #[test]
+    fn spec_registry_matches_suite() {
+        let id = Suite::MlKem768.id();
+        assert_eq!(id, 1, "suite 1 id");
+        assert_eq!(Suite::MlKem768.enc_len(), 1088, "suite 1 enc len");
+        assert_eq!(spec_bytes(id), Some(1088), "spec bytes suite 1");
+        let (kem, kdf, aead) = spec_suite_row(id).expect("spec row for suite 1");
+        assert_eq!(kem, <Kem as KemTrait>::KEM_ID, "suite 1 kem id");
+        assert_eq!(kdf, <Kdf as hpke::kdf::Kdf>::KDF_ID, "suite 1 kdf id");
+        assert_eq!(aead, <Aead as hpke::aead::Aead>::AEAD_ID, "suite 1 aead id");
+
+        #[cfg(feature = "hybrid")]
+        {
+            let id = Suite::XWing.id();
+            assert_eq!(id, crate::hybrid::SUITE, "suite 2 id");
+            assert_eq!(
+                Suite::XWing.enc_len(),
+                crate::hybrid::ENC_LEN,
+                "suite 2 enc len"
+            );
+            assert_eq!(
+                spec_bytes(id),
+                Some(crate::hybrid::ENC_LEN),
+                "spec bytes suite 2"
+            );
+            let (kem, kdf, aead) = spec_suite_row(id).expect("spec row for suite 2");
+            assert_eq!(
+                kem,
+                <crate::hybrid::Kem as KemTrait>::KEM_ID,
+                "suite 2 kem id"
+            );
+            assert_eq!(kdf, <Kdf as hpke::kdf::Kdf>::KDF_ID, "suite 2 kdf id");
+            assert_eq!(aead, <Aead as hpke::aead::Aead>::AEAD_ID, "suite 2 aead id");
+        }
+
+        for id in 0x01u8..=0x7f {
+            let got = Suite::from_id(id);
+            if is_known(id) {
+                assert_eq!(got.map(Suite::id), Some(id), "known id roundtrip");
+            } else {
+                assert_eq!(got, None, "unknown id must be rejected");
+            }
+        }
+        assert_eq!(Suite::from_id(0x00), None, "id 0 rejected");
+        assert_eq!(Suite::from_id(0x80), None, "id 0x80 rejected");
+    }
 }

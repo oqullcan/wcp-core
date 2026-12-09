@@ -1,5 +1,6 @@
 // shared helpers for the integration tests.
 
+pub mod fixture;
 pub mod rng;
 
 /// find a `key=value` line and hex-decode its value.

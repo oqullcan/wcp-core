@@ -4,7 +4,7 @@
 #[allow(dead_code)]
 mod support;
 
-use support::rng::Fixed;
+use support::{fixture, rng::Fixed};
 use wcp_core::{
     Error, HEADER_LEN, Psk, TAG_LEN,
     hybrid::{
@@ -14,13 +14,30 @@ use wcp_core::{
     info, open, seal,
 };
 
+struct Hybrid {
+    kp: KeyPair,
+}
+
+impl fixture::Fixture for Hybrid {
+    fn suite(&self) -> u8 {
+        SUITE
+    }
+
+    fn seal(&self, info: &[u8], pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+        h_seal(info, self.kp.public(), pt, aad)
+    }
+
+    fn open(&self, info: &[u8], env: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+        h_open(info, self.kp.private(), env, aad)
+    }
+}
+
 #[test]
 fn roundtrip() {
-    let kp = KeyPair::generate();
-    let inf = info(b"app", b"hybrid").unwrap();
-    let env = h_seal(&inf, kp.public(), b"secret", b"aad").unwrap();
-    assert_eq!(env[1], SUITE);
-    assert_eq!(h_open(&inf, kp.private(), &env, b"aad").unwrap(), b"secret");
+    let f = Hybrid {
+        kp: KeyPair::generate(),
+    };
+    fixture::roundtrip(&f, &info(b"app", b"hybrid").unwrap());
 }
 
 #[test]
@@ -60,22 +77,17 @@ fn suites_do_not_mix() {
 
 #[test]
 fn tampered_and_wrong_key() {
-    let kp = KeyPair::generate();
+    let f = Hybrid {
+        kp: KeyPair::generate(),
+    };
     let other = KeyPair::generate();
     let inf = info(b"app", b"hybrid").unwrap();
-    let mut env = h_seal(&inf, kp.public(), b"secret", b"aad").unwrap();
 
-    let last = env.len() - 1;
-    env[last] ^= 1;
-    assert_eq!(h_open(&inf, kp.private(), &env, b"aad"), Err(Error::Crypto));
+    fixture::tamper_rejected(&f, &inf);
 
-    let env = h_seal(&inf, kp.public(), b"secret", b"aad").unwrap();
+    let env = h_seal(&inf, f.kp.public(), b"secret", b"aad").unwrap();
     assert_eq!(
         h_open(&inf, other.private(), &env, b"aad"),
-        Err(Error::Crypto)
-    );
-    assert_eq!(
-        h_open(&inf, kp.private(), &env, b"other"),
         Err(Error::Crypto)
     );
 }

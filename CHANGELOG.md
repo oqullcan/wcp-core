@@ -28,6 +28,9 @@
 - test that the committed text vectors match their documented schema.
 - share the deterministic test rng between the integration tests.
 - document the 1.x envelope compatibility promise.
+- check the suite registry against the spec table in a unit test.
+- extract a shared test fixture for the base and hybrid suites.
+- check that the committed text vectors match their generator.
 - centralize suite ids and encapsulated key lengths in one type (internal,
   api unchanged).
 - ci: run the test suite on linux, macos and windows.

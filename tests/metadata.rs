@@ -1,48 +1,14 @@
 #![cfg(feature = "std")]
 
-use hpke::rand_core::{Infallible, TryCryptoRng, TryRng};
+#[allow(dead_code)]
+mod support;
+
+use support::rng::Fixed;
 use wcp_core::{
     ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, SUITE, TAG_LEN, VERSION,
     env::{open_inout_slice, seal_inout_slice},
     info, open_inout, seal,
 };
-
-struct Fixed {
-    bytes: [u8; 32],
-    pos: usize,
-}
-
-impl Fixed {
-    fn new(bytes: [u8; 32]) -> Self {
-        Self { bytes, pos: 0 }
-    }
-}
-
-impl TryRng for Fixed {
-    type Error = Infallible;
-
-    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
-        let mut b = [0u8; 4];
-        self.try_fill_bytes(&mut b)?;
-        Ok(u32::from_le_bytes(b))
-    }
-
-    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
-        let mut b = [0u8; 8];
-        self.try_fill_bytes(&mut b)?;
-        Ok(u64::from_le_bytes(b))
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
-        for b in dest {
-            *b = self.bytes[self.pos % self.bytes.len()];
-            self.pos += 1;
-        }
-        Ok(())
-    }
-}
-
-impl TryCryptoRng for Fixed {}
 
 #[test]
 fn base_metadata() {
@@ -117,7 +83,7 @@ fn slice_roundtrip() {
     let mut aad_buf = [0u8; HEADER_LEN + 3];
     let mut env = vec![0u8; HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN];
     let env_len = env.len();
-    let mut rng = Fixed::new([0x55; 32]);
+    let mut rng = Fixed::new(vec![0x55; 32]);
     let sealed = seal_inout_slice(
         &inf,
         keys.public(),
@@ -152,7 +118,7 @@ fn tampered_tag_slice_err() {
 
     let mut aad_buf = [0u8; HEADER_LEN];
     let mut env = vec![0u8; HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN];
-    let mut rng = Fixed::new([0x77; 32]);
+    let mut rng = Fixed::new(vec![0x77; 32]);
     let sealed = seal_inout_slice(
         &inf,
         keys.public(),

@@ -3,15 +3,36 @@
 #[allow(dead_code)]
 mod support;
 
-use support::rng::Fixed;
+use support::{fixture, rng::Fixed};
 use wcp_core::{
     ENC_LEN, Error, HEADER_LEN, KeyPair, TAG_LEN, info_into, open, open_inout, seal,
     seal_inout_with_rng, seal_with_rng,
 };
 
+struct Base {
+    kp: KeyPair,
+}
+
+impl fixture::Fixture for Base {
+    fn suite(&self) -> u8 {
+        wcp_core::SUITE
+    }
+
+    fn seal(&self, info: &[u8], pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+        seal(info, self.kp.public(), pt, aad)
+    }
+
+    fn open(&self, info: &[u8], env: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+        open(info, self.kp.private(), env, aad)
+    }
+}
+
 #[test]
 fn roundtrip_and_alloc_interop() {
-    let kp = KeyPair::from_ikm(&[0x33; 32]).unwrap();
+    let base = Base {
+        kp: KeyPair::from_ikm(&[0x33; 32]).unwrap(),
+    };
+    let kp = &base.kp;
     let mut info_buf = [0u8; 64];
     let ilen = info_into(&mut info_buf, b"app", b"ctx").unwrap();
     let inf = &info_buf[..ilen];
@@ -46,8 +67,8 @@ fn roundtrip_and_alloc_interop() {
     .unwrap();
     assert_eq!(&out[..m], pt);
 
+    fixture::roundtrip(&base, inf);
     let alloc_env = seal(inf, kp.public(), pt, b"aad").unwrap();
-    assert_eq!(open(inf, kp.private(), &alloc_env, b"aad").unwrap(), pt);
     assert_eq!(
         open_inout(
             inf,
