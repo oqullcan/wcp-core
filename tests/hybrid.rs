@@ -139,6 +139,25 @@ fn failed_open_leaves_no_plaintext() {
 }
 
 #[test]
+fn low_order_x25519_component_rejected() {
+    let kp = KeyPair::from_ikm(&[0x21; 32]).unwrap();
+    let mut pk = kp.public().as_bytes().to_vec();
+    let n = pk.len();
+    // x-wing public key is ml-kem ek || x25519 pk
+    pk[n - 32..].fill(0);
+
+    let pk = match PublicKey::from_bytes(&pk) {
+        Ok(pk) => pk,
+        Err(_) => return, // rejected at parse
+    };
+    let inf = info(b"app", b"low-order").unwrap();
+    match h_seal(&inf, &pk, b"x", b"") {
+        Err(_) => {} // rejected at encapsulation
+        Ok(env) => assert_eq!(h_open(&inf, kp.private(), &env, b""), Err(Error::Crypto)),
+    }
+}
+
+#[test]
 fn keys() {
     let a = KeyPair::from_ikm(&[5; 32]).unwrap();
     let b = KeyPair::from_seed(a.private().as_seed()).unwrap();
