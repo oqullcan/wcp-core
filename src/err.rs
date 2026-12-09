@@ -22,7 +22,10 @@ pub enum Error {
     BadLength,
     /// invalid key bytes.
     BadKey,
-    /// psk and psk id must both be empty or both be non-empty.
+    /// invalid psk.
+    ///
+    /// the psk key and id must both be non-empty, the key must be at least 32
+    /// bytes, and both must fit a hpke psk bundle.
     BadPsk,
     /// invalid signature.
     BadSignature,
@@ -39,7 +42,9 @@ impl Error {
     /// whether the error is an authentication failure.
     ///
     /// true only for [`Error::Crypto`]: the envelope may be wrong or tampered.
-    /// the error deliberately does not say which.
+    /// the error deliberately does not say which. `Crypto` also carries hpke
+    /// errors that have no more specific variant (such as a reached message
+    /// limit), so true means "possibly authentication", never a certainty.
     ///
     /// # Examples
     ///
@@ -90,8 +95,18 @@ impl fmt::Display for Error {
 }
 
 impl From<hpke::HpkeError> for Error {
-    fn from(_: hpke::HpkeError) -> Self {
-        Self::Crypto
+    fn from(e: hpke::HpkeError) -> Self {
+        match e {
+            // export buffer too large: a length problem, not authentication
+            hpke::HpkeError::KdfOutputTooLong => Self::BadLength,
+            // wrong key, bad tag or tampering
+            hpke::HpkeError::OpenError | hpke::HpkeError::SealError => Self::Crypto,
+            // no more specific variant fits. message limit reached is not
+            // authentication, but it cannot happen here (every operation uses a
+            // fresh hpke context), and BadLength would be misleading, so it
+            // stays Crypto.
+            _ => Self::Crypto,
+        }
     }
 }
 

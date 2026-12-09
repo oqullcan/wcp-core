@@ -145,13 +145,13 @@ impl KeyPair {
     #[cfg(feature = "std")]
     pub fn generate() -> Self {
         let (sk, pk) = <Kem as KemTrait>::gen_keypair();
-        Self::from_hpke(sk, pk).expect("hpke keypair sizes match")
+        Self::from_hpke(sk, pk)
     }
 
     /// generate a key pair from caller-provided randomness.
     pub fn generate_with_rng(rng: &mut impl hpke::rand_core::CryptoRng) -> Self {
         let (sk, pk) = <Kem as KemTrait>::gen_keypair_with_rng(rng);
-        Self::from_hpke(sk, pk).expect("hpke keypair sizes match")
+        Self::from_hpke(sk, pk)
     }
 
     /// derive a key pair from input keying material.
@@ -163,7 +163,7 @@ impl KeyPair {
             return Err(Error::BadLength);
         }
         let (sk, pk) = <Kem as KemTrait>::derive_keypair(ikm);
-        Self::from_hpke(sk, pk)
+        Ok(Self::from_hpke(sk, pk))
     }
 
     /// rebuild a key pair from a private seed.
@@ -193,27 +193,16 @@ impl KeyPair {
         &self.private
     }
 
-    fn from_hpke(
-        sk: <Kem as KemTrait>::PrivateKey,
-        pk: <Kem as KemTrait>::PublicKey,
-    ) -> Result<Self, Error> {
-        let mut sk_bytes = sk.to_bytes();
-        let pk_bytes = pk.to_bytes();
-        let mut seed = [0u8; PRIVATE_SEED_LEN];
-        let mut key = [0u8; PUBLIC_LEN];
-        if sk_bytes.len() != PRIVATE_SEED_LEN || pk_bytes.len() != PUBLIC_LEN {
-            sk_bytes[..].zeroize();
-            return Err(Error::BadKey);
-        }
-        seed.copy_from_slice(sk_bytes.as_slice());
-        key.copy_from_slice(pk_bytes.as_slice());
-        sk_bytes[..].zeroize();
-        let private = PrivateKey(seed);
-        seed.zeroize();
-        Ok(Self {
+    // sizes are checked at compile time by the array conversions
+    fn from_hpke(sk: <Kem as KemTrait>::PrivateKey, pk: <Kem as KemTrait>::PublicKey) -> Self {
+        let mut sk_bytes: [u8; PRIVATE_SEED_LEN] = sk.to_bytes().into();
+        let pk_bytes: [u8; PUBLIC_LEN] = pk.to_bytes().into();
+        let private = PrivateKey(sk_bytes);
+        sk_bytes.zeroize();
+        Self {
             private,
-            public: PublicKey(key),
-        })
+            public: PublicKey(pk_bytes),
+        }
     }
 }
 

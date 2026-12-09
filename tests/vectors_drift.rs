@@ -14,7 +14,9 @@ const ENV_RNG: u8 = 0x22;
 // the suite-2 vector is the one built by tests/hybrid.rs::fixed_vector: ikm
 // 0x66, info b"app"/b"hybrid-vector", plaintext b"hello", empty aad, rng 0x77.
 // hybrid.txt has no pt field, so the plaintext lives here.
+#[cfg(feature = "hybrid")]
 const HYBRID_IKM: [u8; 32] = [0x66; 32];
+#[cfg(feature = "hybrid")]
 const HYBRID_RNG: u8 = 0x77;
 
 fn hex(bytes: &[u8]) -> String {
@@ -72,6 +74,7 @@ fn generate() -> (String, String) {
 }
 
 #[test]
+#[cfg_attr(not(feature = "hybrid"), allow(unused_variables))]
 fn vectors_are_up_to_date() {
     // a windows checkout can turn the committed files into crlf, while the
     // generator always writes lf; compare normalized so only real drift fails.
@@ -92,6 +95,7 @@ fn vectors_are_up_to_date() {
 
 #[test]
 #[ignore = "rewrites the committed vectors"]
+#[cfg_attr(not(feature = "hybrid"), allow(unused_variables))]
 fn regenerate() {
     let (env, hybrid) = generate();
     std::fs::write(

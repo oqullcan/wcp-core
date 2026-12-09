@@ -88,7 +88,7 @@ impl<'a> Envelope<'a> {
             suite: self.suite,
             enc_len,
             ct_len,
-            payload_len: ct_len - TAG_LEN,
+            payload_len: ct_len.saturating_sub(TAG_LEN),
             overhead: HEADER_LEN + enc_len + TAG_LEN,
             total: HEADER_LEN + enc_len + ct_len,
         }
@@ -362,10 +362,11 @@ fn open_mode_inout_base<K: KemTrait>(
     aad_buf: &mut [u8],
     out: &mut [u8],
 ) -> Result<usize, Error> {
-    check_info(info)?;
+    // check suite before info, matching Envelope::parse order
     if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
+    check_info(info)?;
     if env.ct().len() < TAG_LEN || out.len() < env.ct().len() - TAG_LEN {
         return Err(Error::BadLength);
     }
@@ -466,13 +467,21 @@ pub(crate) fn export_base<K: KemTrait>(
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {
+    // check suite before info, matching Envelope::parse order
     if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
     check_info(info)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
-    Ok(recv.export(ctx, out)?)
+    match recv.export(ctx, out) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            // hpke may have written part of the secret before failing
+            out.zeroize();
+            Err(e.into())
+        }
+    }
 }
 
 #[cfg(feature = "alloc")]
@@ -559,14 +568,22 @@ pub(crate) fn export_psk_base<K: KemTrait>(
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {
-    check_info(info)?;
+    // check suite before info, matching Envelope::parse order
     if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
+    check_info(info)?;
     let bundle = psk_bundle(psk)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Psk(bundle), sk, &enc, info)?;
-    Ok(recv.export(ctx, out)?)
+    match recv.export(ctx, out) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            // hpke may have written part of the secret before failing
+            out.zeroize();
+            Err(e.into())
+        }
+    }
 }
 
 /// seal into a caller-provided buffer, without allocating.
