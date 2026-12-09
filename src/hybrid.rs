@@ -3,7 +3,6 @@
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
 use zeroize::Zeroize;
 
-use crate::Error;
 #[cfg(feature = "std")]
 use crate::env::seal_base_sys;
 #[cfg(feature = "std")]
@@ -12,6 +11,7 @@ use crate::env::{
     Envelope, Psk, export_base, export_psk_base, open_base, open_inout_base, open_psk_base,
     seal_base, seal_inout_base, seal_psk_base,
 };
+use crate::{Error, Suite};
 
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
@@ -247,7 +247,7 @@ pub fn seal_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
-    seal_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, rng)
+    seal_base::<Kem>(Suite::XWing, info, &pk.hpke()?, pt, aad, rng)
 }
 
 /// seal with system randomness.
@@ -267,7 +267,7 @@ pub fn seal_with_rng(
 /// assert!(env.len() > 2);
 /// ```
 pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-    seal_base_sys::<Kem>(SUITE, info, &pk.hpke()?, pt, aad)
+    seal_base_sys::<Kem>(Suite::XWing, info, &pk.hpke()?, pt, aad)
 }
 
 /// open an envelope.
@@ -288,7 +288,7 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 /// ```
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
-    open_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad)
+    open_base::<Kem>(Suite::XWing, info, &sk.hpke()?, &env, aad)
 }
 
 /// export a secret from an envelope.
@@ -315,7 +315,7 @@ pub fn export(
     out: &mut [u8],
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
-    export_base::<Kem>(SUITE, info, &sk.hpke()?, &env, ctx, out)
+    export_base::<Kem>(Suite::XWing, info, &sk.hpke()?, &env, ctx, out)
 }
 
 /// seal with a pre-shared key and caller-provided randomness.
@@ -354,7 +354,7 @@ pub fn seal_psk_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
-    seal_psk_base::<Kem>(SUITE, info, &pk.hpke()?, psk, pt, aad, rng)
+    seal_psk_base::<Kem>(Suite::XWing, info, &pk.hpke()?, psk, pt, aad, rng)
 }
 
 /// seal with a pre-shared key and system randomness.
@@ -381,7 +381,7 @@ pub fn seal_psk(
     pt: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    seal_psk_base_sys::<Kem>(SUITE, info, &pk.hpke()?, psk, pt, aad)
+    seal_psk_base_sys::<Kem>(Suite::XWing, info, &pk.hpke()?, psk, pt, aad)
 }
 
 /// open a psk envelope.
@@ -409,7 +409,7 @@ pub fn open_psk(
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
-    open_psk_base::<Kem>(SUITE, info, &sk.hpke()?, psk, &env, aad)
+    open_psk_base::<Kem>(Suite::XWing, info, &sk.hpke()?, psk, &env, aad)
 }
 
 /// export a secret from a psk envelope.
@@ -441,7 +441,7 @@ pub fn export_psk(
     out: &mut [u8],
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
-    export_psk_base::<Kem>(SUITE, info, &sk.hpke()?, psk, &env, ctx, out)
+    export_psk_base::<Kem>(Suite::XWing, info, &sk.hpke()?, psk, &env, ctx, out)
 }
 
 /// seal into a caller-provided buffer, without allocating.
@@ -480,7 +480,7 @@ pub fn seal_inout_with_rng(
     out: &mut [u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<usize, Error> {
-    seal_inout_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, aad_buf, out, rng)
+    seal_inout_base::<Kem>(Suite::XWing, info, &pk.hpke()?, pt, aad, aad_buf, out, rng)
 }
 
 /// open into a caller-provided buffer, without allocating.
@@ -525,5 +525,5 @@ pub fn open_inout(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     let env = Envelope::parse(bytes)?;
-    open_inout_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad, aad_buf, out)
+    open_inout_base::<Kem>(Suite::XWing, info, &sk.hpke()?, &env, aad, aad_buf, out)
 }

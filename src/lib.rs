@@ -73,6 +73,41 @@ pub const HEADER_LEN: usize = 2;
 /// header bytes.
 pub const HEADER: [u8; HEADER_LEN] = [VERSION, SUITE];
 
+/// wire suite, the single source for ids and encapsulated key lengths.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Suite {
+    MlKem768,
+    #[cfg(feature = "hybrid")]
+    XWing,
+}
+
+impl Suite {
+    pub(crate) const fn id(self) -> u8 {
+        match self {
+            Self::MlKem768 => SUITE,
+            #[cfg(feature = "hybrid")]
+            Self::XWing => crate::hybrid::SUITE,
+        }
+    }
+
+    pub(crate) const fn enc_len(self) -> usize {
+        match self {
+            Self::MlKem768 => ENC_LEN,
+            #[cfg(feature = "hybrid")]
+            Self::XWing => crate::hybrid::ENC_LEN,
+        }
+    }
+
+    pub(crate) fn from_id(id: u8) -> Option<Self> {
+        match id {
+            SUITE => Some(Self::MlKem768),
+            #[cfg(feature = "hybrid")]
+            x if x == crate::hybrid::SUITE => Some(Self::XWing),
+            _ => None,
+        }
+    }
+}
+
 // internal hpke suite types, not part of the public api
 pub(crate) type Kem = hpke::kem::MlKem768;
 pub(crate) type Kdf = hpke::kdf::KdfShake128;

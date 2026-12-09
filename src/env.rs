@@ -2,9 +2,7 @@ use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
 
 use zeroize::Zeroize;
 
-use crate::{
-    Aead, ENC_LEN, Error, HEADER_LEN, Kdf, Kem, PrivateKey, PublicKey, SUITE, TAG_LEN, VERSION,
-};
+use crate::{Aead, Error, HEADER_LEN, Kdf, Kem, PrivateKey, PublicKey, Suite, TAG_LEN, VERSION};
 
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
@@ -79,12 +77,8 @@ impl<'a> Envelope<'a> {
         if bytes[0] != VERSION {
             return Err(Error::BadVersion);
         }
-        let enc_len = match bytes[1] {
-            SUITE => ENC_LEN,
-            #[cfg(feature = "hybrid")]
-            crate::hybrid::SUITE => crate::hybrid::ENC_LEN,
-            _ => return Err(Error::BadSuite),
-        };
+        let suite = Suite::from_id(bytes[1]).ok_or(Error::BadSuite)?;
+        let enc_len = suite.enc_len();
         if bytes.len() < HEADER_LEN + enc_len + TAG_LEN {
             return Err(Error::BadLength);
         }
@@ -124,8 +118,8 @@ impl<'a> Envelope<'a> {
     }
 }
 
-pub(crate) fn header(suite: u8) -> [u8; HEADER_LEN] {
-    [VERSION, suite]
+pub(crate) fn header(suite: Suite) -> [u8; HEADER_LEN] {
+    [VERSION, suite.id()]
 }
 
 fn info_len(prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
@@ -197,7 +191,7 @@ pub fn info(prefix: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
-fn fill_aad<'a>(buf: &'a mut [u8], suite: u8, aad: &[u8]) -> Result<&'a [u8], Error> {
+fn fill_aad<'a>(buf: &'a mut [u8], suite: Suite, aad: &[u8]) -> Result<&'a [u8], Error> {
     if buf.len() != HEADER_LEN + aad.len() {
         return Err(Error::BadLength);
     }
@@ -207,7 +201,7 @@ fn fill_aad<'a>(buf: &'a mut [u8], suite: u8, aad: &[u8]) -> Result<&'a [u8], Er
 }
 
 #[cfg(feature = "alloc")]
-pub(crate) fn full_aad(suite: u8, aad: &[u8]) -> Vec<u8> {
+pub(crate) fn full_aad(suite: Suite, aad: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + aad.len());
     out.extend_from_slice(&header(suite));
     out.extend_from_slice(aad);
@@ -215,7 +209,7 @@ pub(crate) fn full_aad(suite: u8, aad: &[u8]) -> Vec<u8> {
 }
 
 #[cfg(feature = "alloc")]
-pub(crate) fn frame(suite: u8, enc: &[u8], ct: &[u8]) -> Vec<u8> {
+pub(crate) fn frame(suite: Suite, enc: &[u8], ct: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(HEADER_LEN + enc.len() + ct.len());
     out.extend_from_slice(&header(suite));
     out.extend_from_slice(enc);
@@ -231,7 +225,7 @@ fn enc_len<K: KemTrait>() -> usize {
 /// seal into a caller-provided buffer, without allocating.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn seal_inout_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     pk: &K::PublicKey,
     pt: &[u8],
@@ -268,7 +262,7 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
 /// on error, `out` is left in an unspecified state and must not be used.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn open_inout_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     sk: &K::PrivateKey,
     env: &Envelope<'_>,
@@ -277,7 +271,7 @@ pub(crate) fn open_inout_base<K: KemTrait>(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     check_info(info)?;
-    if env.suite() != suite {
+    if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
     if env.ct().len() < TAG_LEN || out.len() < env.ct().len() - TAG_LEN {
@@ -300,7 +294,7 @@ pub(crate) fn open_inout_base<K: KemTrait>(
 
 #[cfg(feature = "alloc")]
 pub(crate) fn seal_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     pk: &K::PublicKey,
     pt: &[u8],
@@ -316,7 +310,7 @@ pub(crate) fn seal_base<K: KemTrait>(
 
 #[cfg(feature = "std")]
 pub(crate) fn seal_base_sys<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     pk: &K::PublicKey,
     pt: &[u8],
@@ -330,13 +324,13 @@ pub(crate) fn seal_base_sys<K: KemTrait>(
 
 #[cfg(feature = "alloc")]
 pub(crate) fn open_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     sk: &K::PrivateKey,
     env: &Envelope<'_>,
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if env.suite() != suite {
+    if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
     check_info(info)?;
@@ -346,14 +340,14 @@ pub(crate) fn open_base<K: KemTrait>(
 }
 
 pub(crate) fn export_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     sk: &K::PrivateKey,
     env: &Envelope<'_>,
     ctx: &[u8],
     out: &mut [u8],
 ) -> Result<(), Error> {
-    if env.suite() != suite {
+    if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
     check_info(info)?;
@@ -370,7 +364,7 @@ fn psk_bundle<'a>(psk: &Psk<'a>) -> Result<hpke::PskBundle<'a>, Error> {
 #[cfg(feature = "alloc")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn seal_psk_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     pk: &K::PublicKey,
     psk: &Psk<'_>,
@@ -388,7 +382,7 @@ pub(crate) fn seal_psk_base<K: KemTrait>(
 
 #[cfg(feature = "std")]
 pub(crate) fn seal_psk_base_sys<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     pk: &K::PublicKey,
     psk: &Psk<'_>,
@@ -404,7 +398,7 @@ pub(crate) fn seal_psk_base_sys<K: KemTrait>(
 
 #[cfg(feature = "alloc")]
 pub(crate) fn open_psk_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     sk: &K::PrivateKey,
     psk: &Psk<'_>,
@@ -412,7 +406,7 @@ pub(crate) fn open_psk_base<K: KemTrait>(
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
     check_info(info)?;
-    if env.suite() != suite {
+    if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
     let bundle = psk_bundle(psk)?;
@@ -424,7 +418,7 @@ pub(crate) fn open_psk_base<K: KemTrait>(
 #[cfg(feature = "alloc")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn export_psk_base<K: KemTrait>(
-    suite: u8,
+    suite: Suite,
     info: &[u8],
     sk: &K::PrivateKey,
     psk: &Psk<'_>,
@@ -433,7 +427,7 @@ pub(crate) fn export_psk_base<K: KemTrait>(
     out: &mut [u8],
 ) -> Result<(), Error> {
     check_info(info)?;
-    if env.suite() != suite {
+    if env.suite() != suite.id() {
         return Err(Error::BadSuite);
     }
     let bundle = psk_bundle(psk)?;
@@ -480,7 +474,16 @@ pub fn seal_inout_with_rng(
     out: &mut [u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<usize, Error> {
-    seal_inout_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, aad_buf, out, rng)
+    seal_inout_base::<Kem>(
+        Suite::MlKem768,
+        info,
+        &pk.hpke()?,
+        pt,
+        aad,
+        aad_buf,
+        out,
+        rng,
+    )
 }
 
 /// open into a caller-provided buffer, without allocating.
@@ -531,7 +534,7 @@ pub fn open_inout(
     out: &mut [u8],
 ) -> Result<usize, Error> {
     let env = Envelope::parse(bytes)?;
-    open_inout_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad, aad_buf, out)
+    open_inout_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, aad, aad_buf, out)
 }
 
 /// seal with caller-provided randomness.
@@ -569,7 +572,7 @@ pub fn seal_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
-    seal_base::<Kem>(SUITE, info, &pk.hpke()?, pt, aad, rng)
+    seal_base::<Kem>(Suite::MlKem768, info, &pk.hpke()?, pt, aad, rng)
 }
 
 /// seal with system randomness.
@@ -590,7 +593,7 @@ pub fn seal_with_rng(
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-    seal_base_sys::<Kem>(SUITE, info, &pk.hpke()?, pt, aad)
+    seal_base_sys::<Kem>(Suite::MlKem768, info, &pk.hpke()?, pt, aad)
 }
 
 /// open an envelope.
@@ -612,7 +615,7 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
-    open_base::<Kem>(SUITE, info, &sk.hpke()?, &env, aad)
+    open_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, aad)
 }
 
 /// pre-shared key and its id.
@@ -713,7 +716,7 @@ pub fn seal_psk_with_rng(
     aad: &[u8],
     rng: &mut impl hpke::rand_core::CryptoRng,
 ) -> Result<Vec<u8>, Error> {
-    seal_psk_base::<Kem>(SUITE, info, &pk.hpke()?, psk, pt, aad, rng)
+    seal_psk_base::<Kem>(Suite::MlKem768, info, &pk.hpke()?, psk, pt, aad, rng)
 }
 
 /// seal with a pre-shared key and system randomness.
@@ -741,7 +744,7 @@ pub fn seal_psk(
     pt: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    seal_psk_base_sys::<Kem>(SUITE, info, &pk.hpke()?, psk, pt, aad)
+    seal_psk_base_sys::<Kem>(Suite::MlKem768, info, &pk.hpke()?, psk, pt, aad)
 }
 
 /// open a psk envelope.
@@ -770,7 +773,7 @@ pub fn open_psk(
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
-    open_psk_base::<Kem>(SUITE, info, &sk.hpke()?, psk, &env, aad)
+    open_psk_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, psk, &env, aad)
 }
 
 /// export a secret from a base-mode envelope.
@@ -801,7 +804,7 @@ pub fn export(
     out: &mut [u8],
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
-    export_base::<Kem>(SUITE, info, &sk.hpke()?, &env, ctx, out)
+    export_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, ctx, out)
 }
 
 /// export a secret from a psk envelope.
@@ -834,5 +837,5 @@ pub fn export_psk(
     out: &mut [u8],
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
-    export_psk_base::<Kem>(SUITE, info, &sk.hpke()?, psk, &env, ctx, out)
+    export_psk_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, psk, &env, ctx, out)
 }
