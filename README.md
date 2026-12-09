@@ -151,6 +151,7 @@ do not use it for:
   formats are out of scope.
 - suites `0x01` and `0x02` framing is pinned by local vectors, not by an
   independent source.
+- ciphertext length reveals plaintext length; no padding is applied.
 - `export` does not authenticate the envelope. call `open` first.
 - the default is pq-only; hybrid is optional.
 - no forward secrecy: a compromised recipient seed decrypts past envelopes.
