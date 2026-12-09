@@ -25,6 +25,36 @@ ml-dsa = { version = "0.1.2", optional = true, default-features = false, feature
 name = "envelope"
 harness = false
 
+[[test]]
+name = "prop"
+path = "tests/prop.rs"
+required-features = ["std"]
+
+[[test]]
+name = "vectors_api"
+path = "tests/vectors_api.rs"
+required-features = ["std"]
+
+[[test]]
+name = "negative"
+path = "tests/negative.rs"
+required-features = ["std"]
+
+[[test]]
+name = "hybrid"
+path = "tests/hybrid.rs"
+required-features = ["std", "hybrid"]
+
+[[test]]
+name = "prop_hybrid"
+path = "tests/prop_hybrid.rs"
+required-features = ["std", "hybrid"]
+
+[[test]]
+name = "sig"
+path = "tests/sig.rs"
+required-features = ["sig"]
+
 [dev-dependencies]
 criterion = "0.8.2"
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
