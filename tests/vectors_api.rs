@@ -3,15 +3,9 @@
 // run the committed envelope vectors through every public api path, so a
 // divergence in a secondary path cannot hide behind one happy-path test.
 
-/// read a `key=value` line and hex-decode its value.
-fn field(data: &str, key: &str) -> Vec<u8> {
-    let prefix = format!("{key}=");
-    let line = data
-        .lines()
-        .find(|line| line.starts_with(&prefix))
-        .unwrap_or_else(|| panic!("missing field {key}"));
-    hex::decode(&line[prefix.len()..]).unwrap()
-}
+mod support;
+
+use support::field;
 
 #[test]
 fn base_vector() {

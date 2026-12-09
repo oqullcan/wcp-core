@@ -1,5 +1,9 @@
 #![cfg(feature = "alloc")]
 
+mod support;
+
+use support::field;
+
 use hpke::{
     Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable,
     aead::AesGcm128,
@@ -44,15 +48,6 @@ impl TryRng for Fixed {
 }
 
 impl TryCryptoRng for Fixed {}
-
-fn field(data: &str, key: &str) -> Vec<u8> {
-    let prefix = format!("{key}=");
-    let line = data
-        .lines()
-        .find(|l| l.starts_with(&prefix))
-        .unwrap_or_else(|| panic!("missing field {key}"));
-    hex::decode(&line[prefix.len()..]).unwrap()
-}
 
 #[test]
 fn local_envelope_vector() {
@@ -105,13 +100,32 @@ fn upstream_mlkem768_hkdf_sha256_aes128gcm() {
             .unwrap();
     assert_eq!(receiver.open(&ct, &aad).unwrap(), pt);
 
-    let ctx = hex::decode(v["export"]["exporter_context"].as_str().unwrap()).unwrap();
-    let mut out = [0u8; 32];
-    receiver.export(&ctx, &mut out).unwrap();
-    assert_eq!(
-        out.to_vec(),
-        hex::decode(v["export"]["exported_value"].as_str().unwrap()).unwrap()
-    );
+    // the kem shared secret and enc are checkable through the public hpke api.
+    let mut encap_rng = Fixed::new(h("ikmE"));
+    let (shared_secret, encapped) =
+        <MlKem768 as KemTrait>::encap_with_rng(&pk, None, &mut encap_rng).unwrap();
+    assert_eq!(encapped.to_bytes().as_slice(), h("enc").as_slice());
+    assert_eq!(shared_secret.0.as_slice(), h("shared_secret").as_slice());
+
+    // this vector carries a single `export` object; also accept an `exports` array so
+    // every entry is checked if the vector is ever updated to that shape.
+    let exports: Vec<&serde_json::Value> = match v.get("exports") {
+        Some(serde_json::Value::Array(items)) => items.iter().collect(),
+        _ => vec![&v["export"]],
+    };
+    assert!(!exports.is_empty());
+    for entry in exports {
+        let ctx = hex::decode(entry["exporter_context"].as_str().unwrap()).unwrap();
+        let len = entry["L"].as_u64().unwrap() as usize;
+        let expected = hex::decode(entry["exported_value"].as_str().unwrap()).unwrap();
+        assert_eq!(expected.len(), len);
+        let mut out = vec![0u8; len];
+        receiver.export(&ctx, &mut out).unwrap();
+        assert_eq!(out, expected);
+    }
+
+    // `key`, `base_nonce` and `exporter_secret` are internal to the hpke context and
+    // not exposed by its public api, so they are not asserted here.
 }
 
 #[test]
