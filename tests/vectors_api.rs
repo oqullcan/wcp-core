@@ -10,7 +10,7 @@ use support::field;
 #[test]
 fn base_vector() {
     use wcp_core::{
-        ENC_LEN, Envelope, HEADER_LEN, PrivateKey, SUITE, TAG_LEN, VERSION, export, open,
+        ENC_LEN, Envelope, Error, HEADER_LEN, PrivateKey, SUITE, TAG_LEN, VERSION, export, open,
         open_inout,
     };
 
@@ -53,11 +53,14 @@ fn base_vector() {
     let mut tampered = bytes.clone();
     let last = tampered.len() - 1;
     tampered[last] ^= 1;
-    assert!(open(&info, &sk, &tampered, &aad).is_err());
+    assert_eq!(open(&info, &sk, &tampered, &aad), Err(Error::Crypto));
 
     let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
     let mut out = vec![0xaa; pt.len()];
-    assert!(open_inout(&info, &sk, &tampered, &aad, &mut aad_buf, &mut out).is_err());
+    assert_eq!(
+        open_inout(&info, &sk, &tampered, &aad, &mut aad_buf, &mut out),
+        Err(Error::Crypto)
+    );
     assert!(out.iter().all(|&byte| byte == 0));
 }
 

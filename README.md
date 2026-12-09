@@ -102,8 +102,9 @@ as in base mode, the psk mode is not encoded in the envelope; bind it in
 
 ## signatures
 
-with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::KeyPair`,
-`sign` and `verify`. it is off by default.
+with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::KeyPair`
+and its `sign`/`sign_with_context` methods, plus the free functions `verify` and
+`verify_with_context`. it is off by default.
 
 ## no alloc
 

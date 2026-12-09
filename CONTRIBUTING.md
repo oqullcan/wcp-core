@@ -22,7 +22,7 @@ includes it.
 
 ## msrv
 
-the minimum supported rust version is 1.100, edition 2024. do not raise it in a
+the minimum supported rust version is 1.89, edition 2024. do not raise it in a
 pull request without a matching changelog entry.
 
 ## crypto rules

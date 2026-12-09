@@ -131,8 +131,8 @@ migration and must be requested explicitly. the default remains pure ml-kem.
 
 ## signatures
 
-the optional `sig` feature exposes ml-dsa-65 (fips 204): `KeyPair`,
-`sign`, `verify`, and the fips 204 context variants `sign_with_context` and
+the optional `sig` feature exposes ml-dsa-65 (fips 204): `sig::KeyPair` with
+the `sign` and `sign_with_context` methods, plus the free functions `verify` and
 `verify_with_context` (context at most 255 bytes). it is off by default and
 independent of the envelope. use it to authenticate senders outside the
 envelope.
@@ -250,9 +250,10 @@ when a draft changes the wire format:
 - how long old envelopes stay readable:
   - before 1.0: no guarantee. a version or suite change may drop old
     envelopes in any minor release, noted in the changelog.
-  - from 1.0: the previous wire version stays readable for the current
-    major series. removal only in a major release, announced one minor
-    ahead in the roadmap and changelog.
+  - from 1.0: an envelope sealed by a released 1.x with a given (version,
+    suite) opens in later 1.x releases. removing read support for a wire
+    version only happens in a major release, announced one minor ahead in
+    the roadmap and changelog.
 - update the kat vectors and the changelog in the same change.
 
 ## suite lifecycle

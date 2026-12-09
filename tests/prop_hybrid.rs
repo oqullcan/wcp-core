@@ -2,13 +2,13 @@
 
 use proptest::prelude::*;
 use wcp_core::{
-    Envelope, TAG_LEN, VERSION, hybrid,
+    Envelope, Error, TAG_LEN, VERSION, hybrid,
     hybrid::{ENC_LEN, KeyPair, open, seal},
     info,
 };
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(32))]
+    #![proptest_config(ProptestConfig::with_cases(128))]
 
     #[test]
     fn parse_never_panics(data in prop::collection::vec(any::<u8>(), 0..4096)) {
@@ -46,6 +46,14 @@ proptest! {
         let mut env = seal(&inf, keys.public(), &pt, b"").unwrap();
         let i = pos.index(env.len());
         env[i] ^= 1;
-        prop_assert!(open(&inf, keys.private(), &env, b"").is_err());
+        // a header flip is rejected by parsing; anything else is an aead failure.
+        let expected = if i == 0 {
+            Error::BadVersion
+        } else if i == 1 {
+            Error::BadSuite
+        } else {
+            Error::Crypto
+        };
+        prop_assert_eq!(open(&inf, keys.private(), &env, b""), Err(expected));
     }
 }

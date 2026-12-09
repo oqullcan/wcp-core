@@ -49,6 +49,8 @@
 - compile-time check that the base and hybrid suite ids differ.
 - spec: normative parse order, the suite registry, and randomness rules.
 - add a low-order x25519 negative test for the hybrid suite.
+- parse: check version and suite before the full length, matching the spec's
+  error precedence.
 
 ## 0.13.0
 
@@ -58,8 +60,7 @@
 - `open_inout`: zero the output buffer when opening fails.
 - breaking: `Psk::new` rejects an empty key; use the base api for base mode.
 - breaking: `hybrid::Kem` is no longer public.
-- `sig`: malformed signatures return `bad signature`; document the `sign`
-  panic.
+- `sig`: malformed signatures return `bad signature`.
 - docs: export does not validate mode or psk, no forward secrecy, symmetric
   security level, and stale spec statements fixed.
 - key parsing returns `bad key` instead of panicking on an upstream size

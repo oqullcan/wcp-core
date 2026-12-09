@@ -12,6 +12,10 @@ pub struct Fixed {
 
 impl Fixed {
     pub fn new(bytes: Vec<u8>) -> Self {
+        assert!(
+            !bytes.is_empty(),
+            "Fixed rng needs at least one byte to cycle"
+        );
         Self { bytes, pos: 0 }
     }
 

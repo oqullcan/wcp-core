@@ -7,7 +7,6 @@
 - strict parsing, typed errors, zeroize, no unsafe
 - upstream pq kat and local envelope vector
 - spec.md, security.md, examples, local git commit
-- publish blocked only on cargo login token
 
 ## 0.3.0 — portability
 
@@ -27,7 +26,7 @@
 
 - add psk hpke mode — done (0.4.0)
 - add auth hpke mode — not applicable to ml-kem (no authenticated encapsulation)
-- add optional x25519mlkem768 hybrid mode (rfc 10024) behind a non-default feature — done (0.6.0, x-wing)
+- add optional x-wing hybrid mode (x25519 + ml-kem-768, draft-06) behind a non-default feature — done (0.6.0); rfc 10024's x25519mlkem768 combiner remains future work
 - add ml-dsa-65 signature helper behind a non-default feature — done (0.5.0)
 - define a versioned suite negotiation format in spec.md — done (version + suite header)
 - keep classical primitives out of every default path
@@ -50,7 +49,7 @@ changes. the groundwork below is done but does not unblock 1.0:
 - freeze public api and commit to semver
 - decide msrv policy and document it — done
 - internal read-only review of the envelope layer — done in 0.9.0
-- publish crate metadata and docs.rs build
+- publish crate metadata and docs.rs build — done (0.13.0)
 - add release checklist and yank policy — done
 - audit or import audits for the critical crates (`hpke`, `ml-kem`, `x-wing`,
   `ml-dsa`, `zeroize`); `cargo vet` exemptions are not audits

@@ -122,6 +122,88 @@ fn failed_open_leaves_no_plaintext() {
     assert_eq!(out, [0u8; 20]);
 }
 
+/// `open` must fail with `Crypto`, and `open_inout` must fail the same way and
+/// leave its sentinel-filled output buffer zeroed.
+fn assert_hybrid_crypto(name: &str, info: &[u8], sk: &PrivateKey, aad: &[u8], bytes: &[u8]) {
+    assert_eq!(h_open(info, sk, bytes, aad), Err(Error::Crypto), "{name}");
+
+    let out_len = bytes.len() - HEADER_LEN - ENC_LEN - TAG_LEN;
+    let mut out = vec![0xaa; out_len];
+    let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+
+    assert_eq!(
+        open_inout(info, sk, bytes, aad, &mut aad_buf, &mut out),
+        Err(Error::Crypto),
+        "{name}"
+    );
+    assert!(out.iter().all(|&b| b == 0), "{name}: output not zeroed");
+}
+
+#[test]
+fn tamper_matrix() {
+    let kp = KeyPair::from_ikm(&[0x23; 32]).unwrap();
+    let inf = info(b"app", b"hybrid-tamper").unwrap();
+    let aad = b"aad";
+    let base = h_seal(&inf, kp.public(), b"hybrid payload", aad).unwrap();
+    let len = base.len();
+    let tag_start = len - TAG_LEN;
+    let min = HEADER_LEN + ENC_LEN + TAG_LEN;
+
+    let regions = [
+        ("enc", HEADER_LEN, HEADER_LEN + ENC_LEN),
+        ("ct", HEADER_LEN + ENC_LEN, tag_start),
+        ("tag", tag_start, len),
+    ];
+    for (region, start, end) in regions {
+        for (which, index) in [
+            ("first", start),
+            ("middle", start + (end - start) / 2),
+            ("last", end - 1),
+        ] {
+            let mut bytes = base.clone();
+            bytes[index] ^= 0x01;
+            assert_hybrid_crypto(
+                &format!("{region} {which}"),
+                &inf,
+                kp.private(),
+                aad,
+                &bytes,
+            );
+        }
+    }
+
+    // every truncation: BadLength until the envelope parses, Crypto after.
+    for cut in (HEADER_LEN + 1)..len {
+        let bytes = &base[..cut];
+        if cut < min {
+            assert_eq!(
+                h_open(&inf, kp.private(), bytes, aad),
+                Err(Error::BadLength),
+                "truncated to {cut}"
+            );
+            let mut out = Vec::new();
+            let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+            assert_eq!(
+                open_inout(&inf, kp.private(), bytes, aad, &mut aad_buf, &mut out),
+                Err(Error::BadLength),
+                "truncated to {cut} (inout)"
+            );
+        } else {
+            assert_hybrid_crypto(
+                &format!("truncated to {cut}"),
+                &inf,
+                kp.private(),
+                aad,
+                bytes,
+            );
+        }
+    }
+
+    let mut appended = base.clone();
+    appended.push(0x00);
+    assert_hybrid_crypto("appended", &inf, kp.private(), aad, &appended);
+}
+
 #[test]
 fn low_order_x25519_component_rejected() {
     let kp = KeyPair::from_ikm(&[0x21; 32]).unwrap();
@@ -130,15 +212,15 @@ fn low_order_x25519_component_rejected() {
     // x-wing public key is ml-kem ek || x25519 pk
     pk[n - 32..].fill(0);
 
-    let pk = match PublicKey::from_bytes(&pk) {
-        Ok(pk) => pk,
-        Err(_) => return, // rejected at parse
-    };
+    // parsing only checks the length and the ml-kem component, not x25519.
+    let pk = PublicKey::from_bytes(&pk).expect("zero x25519 component parses as a public key");
     let inf = info(b"app", b"low-order").unwrap();
-    match h_seal(&inf, &pk, b"x", b"") {
-        Err(_) => {} // rejected at encapsulation
-        Ok(env) => assert_eq!(h_open(&inf, kp.private(), &env, b""), Err(Error::Crypto)),
-    }
+    // encapsulation does not validate the recipient x25519 component either:
+    // the sender derives a shared secret with the low-order point while the
+    // recipient derives a different one, so opening must fail with Crypto.
+    let env =
+        h_seal(&inf, &pk, b"x", b"").expect("encapsulation does not validate the x25519 component");
+    assert_eq!(h_open(&inf, kp.private(), &env, b""), Err(Error::Crypto));
 }
 
 #[test]

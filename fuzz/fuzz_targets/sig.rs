@@ -1,7 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use wcp_core::sig::{SIG_LEN, VERIFY_LEN, verify};
+use wcp_core::sig::{KeyPair, SIG_LEN, VERIFY_LEN, verify};
 
 fuzz_target!(|data: &[u8]| {
     // arbitrary slices: length checks and error paths
@@ -22,4 +22,11 @@ fuzz_target!(|data: &[u8]| {
         *b = data[(i + 1) % data.len()];
     }
     let _ = verify(&public, data, &signature);
+
+    // sign -> verify roundtrip with a fixed key
+    if let Ok(keys) = KeyPair::from_seed(&[0x42; 32]) {
+        let vk = keys.verifying_key();
+        let sig = keys.sign(data).expect("signing must succeed");
+        verify(&vk, data, &sig).expect("a fresh signature must verify");
+    }
 });

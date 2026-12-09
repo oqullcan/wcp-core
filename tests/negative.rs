@@ -97,20 +97,44 @@ fn tamper_matrix() {
         "suite"
     );
 
-    let flips: [(&str, usize); 5] = [
-        ("first enc", HEADER_LEN),
-        ("last enc", HEADER_LEN + ENC_LEN - 1),
-        ("first ct", HEADER_LEN + ENC_LEN),
-        ("last ct", tag_start - 1),
-        ("last tag", len - 1),
+    let min = HEADER_LEN + ENC_LEN + TAG_LEN;
+    let regions = [
+        ("enc", HEADER_LEN, HEADER_LEN + ENC_LEN),
+        ("ct", HEADER_LEN + ENC_LEN, tag_start),
+        ("tag", tag_start, len),
     ];
-    for (name, index) in flips {
-        let mut bytes = base.clone();
-        bytes[index] ^= 0x01;
-        assert_crypto(name, &info, &sk, &aad, &bytes);
+    for (region, start, end) in regions {
+        for (which, index) in [
+            ("first", start),
+            ("middle", start + (end - start) / 2),
+            ("last", end - 1),
+        ] {
+            let mut bytes = base.clone();
+            bytes[index] ^= 0x01;
+            assert_crypto(&format!("{region} {which}"), &info, &sk, &aad, &bytes);
+        }
     }
 
-    assert_crypto("truncated", &info, &sk, &aad, &base[..len - 1]);
+    // every truncation: BadLength until the envelope parses, Crypto after.
+    for cut in (HEADER_LEN + 1)..len {
+        let bytes = &base[..cut];
+        if cut < min {
+            assert_eq!(
+                open(&info, &sk, bytes, &aad),
+                Err(Error::BadLength),
+                "truncated to {cut}"
+            );
+            let mut out = Vec::new();
+            let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+            assert_eq!(
+                open_inout(&info, &sk, bytes, &aad, &mut aad_buf, &mut out),
+                Err(Error::BadLength),
+                "truncated to {cut} (inout)"
+            );
+        } else {
+            assert_crypto(&format!("truncated to {cut}"), &info, &sk, &aad, bytes);
+        }
+    }
 
     let mut appended = base.clone();
     appended.push(0x00);

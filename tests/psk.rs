@@ -90,6 +90,11 @@ fn export_psk() {
 fn debug_redacts_key() {
     let psk = Psk::new(&[0x5a; 32], b"device-1").unwrap();
     let dbg = format!("{psk:?}");
-    assert!(dbg.contains("redacted"));
+    // the id is shown, the key is not: neither its decimal nor its hex form leaks.
+    assert_eq!(
+        dbg,
+        r#"Psk { id: [100, 101, 118, 105, 99, 101, 45, 49], key: "<redacted>" }"#
+    );
     assert!(!dbg.contains("90"));
+    assert!(!dbg.contains("5a"));
 }

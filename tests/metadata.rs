@@ -66,10 +66,16 @@ fn truncated_has_no_metadata() {
     let bytes = seal(&inf, keys.public(), b"payload", b"").unwrap();
 
     // one byte short of the smallest envelope.
-    assert!(Envelope::parse(&bytes[..HEADER_LEN + ENC_LEN + TAG_LEN - 1]).is_err());
+    assert_eq!(
+        Envelope::parse(&bytes[..HEADER_LEN + ENC_LEN + TAG_LEN - 1]),
+        Err(Error::BadLength)
+    );
     // no room for the header.
-    assert!(Envelope::parse(&bytes[..HEADER_LEN - 1]).is_err());
-    assert!(Envelope::parse(&bytes[..10]).is_err());
+    assert_eq!(
+        Envelope::parse(&bytes[..HEADER_LEN - 1]),
+        Err(Error::BadLength)
+    );
+    assert_eq!(Envelope::parse(&bytes[..10]), Err(Error::BadLength));
     // the full envelope still parses.
     assert!(Envelope::parse(&bytes).is_ok());
 }

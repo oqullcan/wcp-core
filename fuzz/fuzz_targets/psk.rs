@@ -73,10 +73,11 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
 
-    let _ = open_psk(info, kp.private(), &psk, &env, aad);
+    let opened = open_psk(info, kp.private(), &psk, &env, aad);
+    assert_eq!(opened.as_deref(), Ok(b"payload".as_slice()));
 
     let mut out = [0u8; 32];
-    let _ = export_psk(info, kp.private(), &psk, &env, b"ctx", &mut out);
+    assert!(export_psk(info, kp.private(), &psk, &env, b"ctx", &mut out).is_ok());
 
     // mutate the psk/id used against the valid envelope
     if let Ok(mutated) = Psk::new(key, id) {

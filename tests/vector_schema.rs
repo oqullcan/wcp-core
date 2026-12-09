@@ -7,8 +7,9 @@ mod support;
 
 use support::field;
 
-// every line must be empty, a comment, or a known `key=value`.
+// every line must be empty, a comment, or a unique known `key=value`.
 fn assert_known_lines(data: &str, known: &[&str]) {
+    let mut seen: Vec<&str> = Vec::new();
     for (n, line) in data.lines().enumerate() {
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -17,6 +18,14 @@ fn assert_known_lines(data: &str, known: &[&str]) {
             .split_once('=')
             .unwrap_or_else(|| panic!("line {} is not key=value: {line}", n + 1));
         assert!(known.contains(&key), "unknown key {key} on line {}", n + 1);
+        assert!(
+            !seen.contains(&key),
+            "duplicate key {key} on line {}",
+            n + 1
+        );
+        seen.push(key);
+        // field decodes the whole value, so trailing junk after the hex is rejected.
+        let _ = field(data, key);
     }
 }
 

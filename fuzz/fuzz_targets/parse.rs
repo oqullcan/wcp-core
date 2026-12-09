@@ -10,6 +10,12 @@ fuzz_target!(|data: &[u8]| {
         let _ = env.enc().len();
         let _ = env.ct().len();
 
+        let meta = env.metadata();
+        assert_eq!(meta.total, data.len());
+        assert_eq!(meta.enc_len, env.enc().len());
+        assert_eq!(meta.ct_len, env.ct().len());
+        assert_eq!(meta.overhead + meta.payload_len, meta.total);
+
         // a successful parse must round-trip exactly
         assert_eq!(env.encode(), data);
         assert_eq!(Envelope::parse(&env.encode()).unwrap(), env);

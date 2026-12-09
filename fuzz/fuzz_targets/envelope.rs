@@ -25,6 +25,12 @@ fuzz_target!(|data: &[u8]| {
         let _ = parsed.ct().len();
         let _ = parsed.encode();
 
+        let meta = parsed.metadata();
+        assert_eq!(meta.total, env.len());
+        assert_eq!(meta.enc_len, parsed.enc().len());
+        assert_eq!(meta.ct_len, parsed.ct().len());
+        assert_eq!(meta.overhead + meta.payload_len, meta.total);
+
         // a successful parse must round-trip exactly
         assert_eq!(parsed.encode(), env);
         assert_eq!(Envelope::parse(&parsed.encode()).unwrap(), parsed);
@@ -52,6 +58,7 @@ fuzz_target!(|data: &[u8]| {
             let _ = parsed.suite();
             let _ = parsed.enc().len();
             let _ = parsed.ct().len();
+            let _ = parsed.metadata();
 
             assert_eq!(parsed.encode(), forced);
             assert_eq!(Envelope::parse(&parsed.encode()).unwrap(), parsed);

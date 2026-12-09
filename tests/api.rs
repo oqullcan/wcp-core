@@ -173,12 +173,14 @@ fn failed_open_leaves_no_plaintext() {
     let last = bad.len() - 1;
     bad[last] ^= 1;
 
-    assert!(open(&inf, kp.private(), &bad, b"").is_err());
+    assert_eq!(open(&inf, kp.private(), &bad, b""), Err(Error::Crypto));
 
     let mut out = [0xaa; 20];
     let mut aad_buf = [0u8; 2];
-    assert!(open_inout(&inf, kp.private(), &bad, b"", &mut aad_buf, &mut out).is_err());
-    assert!(!out.windows(pt.len()).any(|w| w == pt));
+    assert_eq!(
+        open_inout(&inf, kp.private(), &bad, b"", &mut aad_buf, &mut out),
+        Err(Error::Crypto)
+    );
     assert_eq!(out, [0u8; 20]);
 }
 
