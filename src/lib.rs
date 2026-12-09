@@ -116,3 +116,22 @@ const _: () = assert!(SUITE != crate::hybrid::SUITE);
 pub(crate) type Kem = hpke::kem::MlKem768;
 pub(crate) type Kdf = hpke::kdf::KdfShake128;
 pub(crate) type Aead = hpke::aead::AesGcm128;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hpke::{Kem as KemTrait, Serializable, hybrid_array::typenum::Unsigned};
+
+    #[test]
+    fn suite_enc_len_matches_kem() {
+        assert_eq!(
+            Suite::MlKem768.enc_len(),
+            <<Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
+        );
+        #[cfg(feature = "hybrid")]
+        assert_eq!(
+            Suite::XWing.enc_len(),
+            <<crate::hybrid::Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
+        );
+    }
+}

@@ -98,6 +98,27 @@ fn roundtrip_and_alloc_interop() {
 }
 
 #[test]
+fn rng_state_controls_uniqueness() {
+    let kp = KeyPair::from_ikm(&[0x44; 32]).unwrap();
+    let mut info_buf = [0u8; 32];
+    let n = info_into(&mut info_buf, b"app", b"rng").unwrap();
+    let inf = &info_buf[..n];
+    let pt = b"same";
+
+    // two fresh rngs with the same state repeat the envelope
+    let stream: Vec<u8> = (0..1000).map(|i| i as u8).collect();
+    let mut a = Fixed::new(stream.clone());
+    let mut b = Fixed::new(stream);
+    let e1 = seal_with_rng(inf, kp.public(), pt, b"", &mut a).unwrap();
+    let e2 = seal_with_rng(inf, kp.public(), pt, b"", &mut b).unwrap();
+    assert_eq!(e1, e2);
+
+    // the same rng advances, so the next envelope differs
+    let e3 = seal_with_rng(inf, kp.public(), pt, b"", &mut a).unwrap();
+    assert_ne!(e1, e3);
+}
+
+#[test]
 fn buffer_errors() {
     let kp = KeyPair::from_ikm(&[0x55; 32]).unwrap();
     let inf = [0u8; 2];

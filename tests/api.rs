@@ -203,4 +203,12 @@ fn export_is_deterministic() {
     let other = KeyPair::from_ikm(&[4; 32]).unwrap();
     export(&inf, other.private(), &env, b"ctx", &mut c).unwrap();
     assert_ne!(a, c);
+
+    // export ignores the ciphertext, so a tampered envelope still exports
+    let mut bad = env.clone();
+    let last = bad.len() - 1;
+    bad[last] ^= 1;
+    let mut d = [0u8; 32];
+    export(&inf, kp.private(), &bad, b"ctx", &mut d).unwrap();
+    assert_eq!(a, d);
 }

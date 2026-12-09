@@ -85,3 +85,11 @@ fn export_psk() {
     wcp_core::export_psk(&inf, kp.private(), &wrong, &env, b"ctx", &mut b).unwrap();
     assert_ne!(a, b);
 }
+
+#[test]
+fn debug_redacts_key() {
+    let psk = Psk::new(&[0x5a; 32], b"device-1").unwrap();
+    let dbg = format!("{psk:?}");
+    assert!(dbg.contains("redacted"));
+    assert!(!dbg.contains("90"));
+}
