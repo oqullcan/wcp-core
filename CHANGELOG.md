@@ -2,6 +2,9 @@
 
 ## unreleased
 
+- add `Metadata` and `Envelope::metadata()`.
+- add `seal_inout_slice` and `open_inout_slice` with borrow-tied output.
+- cross-check the hybrid suite against hpke-rs in both directions.
 - use checked length arithmetic when sealing and zero the buffer if the aead
   fails.
 - return `bad key` instead of panicking when a serialized key size differs.
