@@ -49,6 +49,9 @@ pub wcp_core::err::Error::BadSignature
 pub wcp_core::err::Error::BadSuite
 pub wcp_core::err::Error::BadVersion
 pub wcp_core::err::Error::Crypto
+impl wcp_core::err::Error
+pub const fn wcp_core::err::Error::code(self) -> &'static str
+pub const fn wcp_core::err::Error::is_authentication(self) -> bool
 impl core::clone::Clone for wcp_core::err::Error
 pub fn wcp_core::err::Error::clone(&self) -> Self
 impl core::cmp::Eq for wcp_core::err::Error
@@ -151,6 +154,9 @@ pub wcp_core::Error::BadSignature
 pub wcp_core::Error::BadSuite
 pub wcp_core::Error::BadVersion
 pub wcp_core::Error::Crypto
+impl wcp_core::err::Error
+pub const fn wcp_core::err::Error::code(self) -> &'static str
+pub const fn wcp_core::err::Error::is_authentication(self) -> bool
 impl core::clone::Clone for wcp_core::err::Error
 pub fn wcp_core::err::Error::clone(&self) -> Self
 impl core::cmp::Eq for wcp_core::err::Error

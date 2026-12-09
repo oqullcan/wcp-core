@@ -35,6 +35,45 @@ pub enum Error {
     Crypto,
 }
 
+impl Error {
+    /// whether the error is an authentication failure.
+    ///
+    /// true only for [`Error::Crypto`]: the envelope may be wrong or tampered.
+    /// the error deliberately does not say which.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// assert!(wcp_core::Error::Crypto.is_authentication());
+    /// assert!(!wcp_core::Error::BadVersion.is_authentication());
+    /// ```
+    pub const fn is_authentication(self) -> bool {
+        matches!(self, Self::Crypto)
+    }
+
+    /// stable machine-readable code.
+    ///
+    /// the returned strings are stable and can be matched on.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// assert_eq!(wcp_core::Error::BadVersion.code(), "bad_version");
+    /// assert_eq!(wcp_core::Error::Crypto.code(), "crypto");
+    /// ```
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::BadVersion => "bad_version",
+            Self::BadSuite => "bad_suite",
+            Self::BadLength => "bad_length",
+            Self::BadKey => "bad_key",
+            Self::BadPsk => "bad_psk",
+            Self::BadSignature => "bad_signature",
+            Self::Crypto => "crypto",
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = match self {
