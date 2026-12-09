@@ -15,6 +15,11 @@
 - tests: share the vector field helper and assert the kem shared secret and
   every export value.
 - benches: add a payload-size sweep with throughput.
+- `open` (alloc, base and psk) decrypts through the shared inout path and
+  zeroes the buffer on failure.
+- compile-time check that the base and hybrid suite ids differ.
+- spec: normative parse order, the suite registry, and randomness rules.
+- add a low-order x25519 negative test for the hybrid suite.
 
 ## 0.13.0
 

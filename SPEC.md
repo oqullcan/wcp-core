@@ -10,6 +10,37 @@
 other versions and suites are rejected. a caller can only open the suites it
 has enabled; the default build rejects suite `0x02` with `bad suite`.
 
+## parsing
+
+a decoder processes bytes in this order and MUST reject, never truncate:
+
+1. `len >= HEADER_LEN`
+2. `version == 1`, else `bad version`
+3. `suite` is known, else `bad suite`
+4. `len >= HEADER_LEN + enc_len(suite) + TAG_LEN`
+5. `enc` is `enc_len(suite)` bytes, `ct` is the rest
+
+the version byte governs the framing. check it before interpreting the
+suite: under an unknown version return `bad version`, not `bad suite`. within
+version `0x01`, suites are additive: they change algorithms and `enc` length,
+not the layout.
+
+## suite registry
+
+| id | suite | hpke kem/kdf/aead |
+| --- | --- | --- |
+| `0x00` | invalid | - |
+| `0x01` | ml-kem-768 / shake128 / aes-gcm-128 | `0x0041` / `0x0010` / `0x0001` |
+| `0x02` | x-wing / shake128 / aes-gcm-128 (`hybrid`) | `0x647a` / `0x0010` / `0x0001` |
+| `0x80-0xff` | private or experimental | - |
+
+- an id is never reused or reassigned.
+- ids are global across versions. a future version does not redefine an
+  existing id; it uses new ones.
+- experimental suites stay behind a feature until promoted (see suite
+  lifecycle). the wcp suite byte is separate from the hpke ids above and is
+  never derived from them.
+
 ## bytes
 
 ```text
@@ -136,6 +167,14 @@ buffers. `aad_buf` must be exactly `2 + len(aad)` bytes and receives the header
 prefix. `info_into` builds `info` into a caller-provided buffer. the wasm
 feature is an alias for `alloc`; randomness always comes from the caller when
 `getrandom` is disabled.
+
+## randomness
+
+- `*_with_rng` takes a fresh CSPRNG stream. deterministic rngs are for kat
+  and tests only: the same seed repeats the hpke encapsulation.
+- `rand_core::CryptoRng` is infallible: a failing rng aborts inside the rng.
+  the `std` helpers use `getrandom` and panic if it fails.
+- never reuse a seed across envelopes or key generations.
 
 ## errors
 
