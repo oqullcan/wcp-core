@@ -111,7 +111,7 @@ impl<'a> Envelope<'a> {
     /// # }
     /// ```
     pub fn parse(bytes: &'a [u8]) -> Result<Self, Error> {
-        if bytes.len() < HEADER_LEN + TAG_LEN {
+        if bytes.len() < HEADER_LEN {
             return Err(Error::BadLength);
         }
         if bytes[0] != VERSION {
