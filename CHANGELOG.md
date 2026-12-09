@@ -1,5 +1,15 @@
 # changelog
 
+## unreleased
+
+- centralize suite ids and encapsulated key lengths in one type (internal,
+  api unchanged).
+- ci: run the test suite on linux, macos and windows.
+- ci: add a weekly dependency canary.
+- seed the fuzz corpora from the committed vectors.
+- exercise the committed vectors through every public api.
+- readme: ciphertext length reveals plaintext length.
+
 ## 0.13.0
 
 - release workflow: retry the ci lookup, fail closed on registry errors,
