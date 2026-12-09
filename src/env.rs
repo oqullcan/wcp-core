@@ -54,6 +54,46 @@ impl<'a> Envelope<'a> {
         self.ct
     }
 
+    /// sizes and ids derived from the parsed header and body.
+    ///
+    /// this only reads the parsed envelope; it does not verify anything. the
+    /// lengths are structural, and `payload_len` assumes a successful
+    /// decryption.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, HEADER_LEN, ENC_LEN, TAG_LEN, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// let meta = Envelope::parse(&bytes).unwrap().metadata();
+    /// assert_eq!(meta.version, wcp_core::VERSION);
+    /// assert_eq!(meta.suite, wcp_core::SUITE);
+    /// assert_eq!(meta.enc_len, ENC_LEN);
+    /// assert_eq!(meta.ct_len, 7 + TAG_LEN);
+    /// assert_eq!(meta.payload_len, 7);
+    /// assert_eq!(meta.overhead, HEADER_LEN + ENC_LEN + TAG_LEN);
+    /// assert_eq!(meta.total, bytes.len());
+    /// # }
+    /// ```
+    pub fn metadata(&self) -> Metadata {
+        let enc_len = self.enc.len();
+        let ct_len = self.ct.len();
+        Metadata {
+            version: self.version,
+            suite: self.suite,
+            enc_len,
+            ct_len,
+            payload_len: ct_len - TAG_LEN,
+            overhead: HEADER_LEN + enc_len + TAG_LEN,
+            total: HEADER_LEN + enc_len + ct_len,
+        }
+    }
+
     /// parse an envelope.
     ///
     /// # Examples
@@ -116,6 +156,46 @@ impl<'a> Envelope<'a> {
         out.extend_from_slice(self.ct);
         out
     }
+}
+
+/// sizes and ids derived from a parsed envelope.
+///
+/// built by [`Envelope::metadata`] from the parsed header and body only; it
+/// carries no cryptographic verification. `payload_len` assumes a successful
+/// decryption, and the other lengths are structural.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Envelope, KeyPair, info, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// let meta = Envelope::parse(&bytes).unwrap().metadata();
+/// assert_eq!(meta.payload_len, 7);
+/// assert_eq!(meta.total, bytes.len());
+/// # }
+/// ```
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Metadata {
+    /// wire version.
+    pub version: u8,
+    /// suite id.
+    pub suite: u8,
+    /// encapsulated key length.
+    pub enc_len: usize,
+    /// ciphertext length, including the aead tag.
+    pub ct_len: usize,
+    /// plaintext length, assuming the envelope decrypts.
+    pub payload_len: usize,
+    /// bytes added to the payload: header, encapsulated key and tag.
+    pub overhead: usize,
+    /// total envelope length.
+    pub total: usize,
 }
 
 pub(crate) fn header(suite: Suite) -> [u8; HEADER_LEN] {
@@ -588,6 +668,99 @@ pub fn open_inout(
 ) -> Result<usize, Error> {
     let env = Envelope::parse(bytes)?;
     open_inout_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, aad, aad_buf, out)
+}
+
+/// seal into a caller-provided buffer, returning the written prefix.
+///
+/// wraps [`seal_inout_with_rng`]. the tail of `out` after the returned slice
+/// must not be used.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// use wcp_core::{ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN, env::seal_inout_slice};
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let mut aad_buf = [0u8; HEADER_LEN];
+/// let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+/// let sealed = seal_inout_slice(
+///     b"info", keys.public(), b"hello", b"", &mut aad_buf, &mut env, &mut R(0),
+/// ).unwrap();
+/// assert_eq!(sealed.len(), env.len());
+/// ```
+pub fn seal_inout_slice<'a>(
+    info: &[u8],
+    pk: &PublicKey,
+    pt: &[u8],
+    aad: &[u8],
+    aad_buf: &mut [u8],
+    out: &'a mut [u8],
+    rng: &mut impl hpke::rand_core::CryptoRng,
+) -> Result<&'a [u8], Error> {
+    let n = seal_inout_with_rng(info, pk, pt, aad, aad_buf, out, rng)?;
+    Ok(&out[..n])
+}
+
+/// open into a caller-provided buffer, returning the written prefix.
+///
+/// wraps [`open_inout`]. the tail of `out` after the returned slice must not
+/// be used. on error, `out` is left in an unspecified state and must not be
+/// used.
+///
+/// # Examples
+///
+/// ```
+/// # struct R(u8);
+/// # impl wcp_core::rand_core::TryRng for R {
+/// #     type Error = core::convert::Infallible;
+/// #     fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(0) }
+/// #     fn try_next_u64(&mut self) -> Result<u64, Self::Error> { Ok(0) }
+/// #     fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), Self::Error> {
+/// #         for b in d { *b = self.0; self.0 = self.0.wrapping_add(1); }
+/// #         Ok(())
+/// #     }
+/// # }
+/// # impl wcp_core::rand_core::TryCryptoRng for R {}
+/// use wcp_core::{
+///     ENC_LEN, HEADER_LEN, KeyPair, TAG_LEN,
+///     env::{open_inout_slice, seal_inout_slice},
+/// };
+///
+/// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+/// let mut aad_buf = [0u8; HEADER_LEN];
+/// let mut env = [0u8; HEADER_LEN + ENC_LEN + 5 + TAG_LEN];
+/// let sealed = seal_inout_slice(
+///     b"info", keys.public(), b"hello", b"", &mut aad_buf, &mut env, &mut R(0),
+/// ).unwrap();
+///
+/// let mut out = [0u8; 5];
+/// let mut aad_buf = [0u8; HEADER_LEN];
+/// let opened = open_inout_slice(
+///     b"info", keys.private(), sealed, b"", &mut aad_buf, &mut out,
+/// ).unwrap();
+/// assert_eq!(opened, b"hello");
+/// ```
+pub fn open_inout_slice<'a>(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    aad: &[u8],
+    aad_buf: &mut [u8],
+    out: &'a mut [u8],
+) -> Result<&'a mut [u8], Error> {
+    let n = open_inout(info, sk, bytes, aad, aad_buf, out)?;
+    Ok(&mut out[..n])
 }
 
 /// seal with caller-provided randomness.
