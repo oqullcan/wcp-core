@@ -1,5 +1,8 @@
 /target
-/corpus
 /artifacts
 /coverage
 Cargo.lock
+
+# fuzzer-generated corpus entries stay out of git, but committed seeds are tracked
+/corpus/*/*
+!/corpus/*/seed-*
