@@ -236,7 +236,11 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
 ) -> Result<usize, Error> {
     check_info(info)?;
     let enc_len = enc_len::<K>();
-    let needed = HEADER_LEN + enc_len + pt.len() + TAG_LEN;
+    let needed = HEADER_LEN
+        .checked_add(enc_len)
+        .and_then(|n| n.checked_add(pt.len()))
+        .and_then(|n| n.checked_add(TAG_LEN))
+        .ok_or(Error::BadLength)?;
     if out.len() < needed {
         return Err(Error::BadLength);
     }
@@ -251,7 +255,14 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
     let body = HEADER_LEN + enc_len;
     let buffer = hpke::inout::InOutBuf::new(pt, &mut out[body..body + pt.len()])
         .map_err(|_| Error::BadLength)?;
-    let tag = ctx.seal_inout_detached(buffer, full)?;
+    let tag = match ctx.seal_inout_detached(buffer, full) {
+        Ok(tag) => tag,
+        Err(e) => {
+            // the plaintext was already moved into out
+            out[body..body + pt.len()].zeroize();
+            return Err(e.into());
+        }
+    };
     let tag_bytes = tag.to_bytes();
     out[body + pt.len()..needed].copy_from_slice(tag_bytes.as_slice());
     Ok(needed)
