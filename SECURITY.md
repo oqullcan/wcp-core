@@ -59,6 +59,17 @@ crates and the process to replace exemptions with imported audits.
 - a wrong key and a tampered ciphertext both return `crypto`, so the error
   does not say which happened.
 
+## trust boundary
+
+- the boundary is the caller's process. wcp-core does no i/o and starts no
+  runtime.
+- suite ids are never reused; adding a suite is a reviewed code change with
+  vectors, kat and a spec entry.
+- any extension trait a caller adds is inside the caller's tcb, not a
+  sandbox.
+- there is no plugin or dynamic-loading mechanism.
+- file metadata and path aliasing are outside the threat model.
+
 ## design notes
 
 - no custom crypto; primitives come from hpke 0.15.2.

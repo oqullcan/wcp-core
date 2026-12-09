@@ -176,6 +176,17 @@ do not use it for:
 post-quantum confidentiality and integrity only. no anonymity claim. see the
 [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).
 
+## host responsibilities
+
+the library only sees byte slices. the embedding application owns:
+
+- file paths, aliasing, symlink and hard-link checks, and overwrite policy.
+- file permissions and umask.
+- terminal detection, binary-output refusal and secret prompting.
+- stdin single-use and input size caps.
+- passphrase-to-psk derivation (a memory-hard kdf) and its work-factor cap.
+- zeroizing caller-held plaintext and seed buffers.
+
 ## license
 
 mit or apache-2.0.
