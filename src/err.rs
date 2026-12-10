@@ -20,22 +20,8 @@ pub enum Error {
     BadSuite,
     /// wrong byte length.
     BadLength,
-    /// envelope exceeds a caller-provided size cap.
-    ///
-    /// returned by the capped open functions before any allocation or crypto
-    /// when the implied plaintext length is greater than the cap. the envelope
-    /// may be well-formed: this is a policy limit, not a wire-format error.
-    TooLarge,
     /// invalid key bytes.
     BadKey,
-    /// malformed armor text.
-    ///
-    /// the begin or end marker is wrong or missing, a line is too long or an
-    /// empty or short line is not the last data line, a character is outside
-    /// the base64 alphabet (including embedded whitespace and invalid utf-8),
-    /// padding or trailing bits are non-canonical, or data follows the end
-    /// marker. a too-small output buffer is [`Error::BadLength`], not this.
-    BadArmor,
     /// invalid psk.
     ///
     /// the psk key and id must both be non-empty, the key must be at least 32
@@ -50,6 +36,22 @@ pub enum Error {
     ///
     /// `export` failures are not authentication.
     Crypto,
+    // new variants go at the end: inserting one earlier shifts the implicit
+    // discriminants of the variants after it, which is a breaking change.
+    /// envelope exceeds a caller-provided size cap.
+    ///
+    /// returned by the capped open functions before any allocation or crypto
+    /// when the implied plaintext length is greater than the cap. the envelope
+    /// may be well-formed: this is a policy limit, not a wire-format error.
+    TooLarge,
+    /// malformed armor text.
+    ///
+    /// the begin or end marker is wrong or missing, a line is too long or an
+    /// empty or short line is not the last data line, a character is outside
+    /// the base64 alphabet (including embedded whitespace and invalid utf-8),
+    /// padding or trailing bits are non-canonical, or data follows the end
+    /// marker. a too-small output buffer is [`Error::BadLength`], not this.
+    BadArmor,
 }
 
 impl Error {
