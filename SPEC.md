@@ -289,6 +289,7 @@ humans and may change.
 | `bad_version` | envelope version is not `0x01` | `bad version` |
 | `bad_suite` | suite id is unknown to this build | `bad suite` |
 | `bad_length` | buffer, key, info, psk or export length is wrong | `bad length` |
+| `too_large` | envelope plaintext would exceed a caller-provided cap | `too large` |
 | `bad_key` | key bytes or armor are malformed | `bad key` |
 | `bad_psk` | psk key or id is empty or too long, or the key is under 32 bytes | `bad psk` |
 | `bad_signature` | ml-dsa signature verification failed | `bad signature` |

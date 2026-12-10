@@ -49,16 +49,16 @@ pub fn armor_into(envelope: &[u8], out: &mut [u8]) -> Result<usize, Error> {
     w.put(BEGIN)?;
     w.byte(b'\n')?;
 
+    // one bounds-checked copy per quad: line is a multiple of four, so a quad
+    // never straddles a line break.
     let mut col = 0;
     for chunk in envelope.chunks(3) {
-        for c in encode_quad(chunk) {
-            if col == LINE {
-                w.byte(b'\n')?;
-                col = 0;
-            }
-            w.byte(c)?;
-            col += 1;
+        if col == LINE {
+            w.byte(b'\n')?;
+            col = 0;
         }
+        w.put(&encode_quad(chunk))?;
+        col += 4;
     }
     if col > 0 {
         w.byte(b'\n')?;
@@ -69,11 +69,36 @@ pub fn armor_into(envelope: &[u8], out: &mut [u8]) -> Result<usize, Error> {
     Ok(w.pos)
 }
 
+/// total armored length for an envelope of `envelope_len` bytes.
+///
+/// includes both markers, the newline after every data line and the final
+/// newline, so it is exactly the number of bytes [`armor_into`] writes for a
+/// well-formed envelope. arithmetic saturates: [`usize::MAX`] means the real
+/// length does not fit in a `usize`.
+pub fn armor_len(envelope_len: usize) -> usize {
+    encoded_len(envelope_len).unwrap_or(usize::MAX)
+}
+
+/// upper bound on the decoded length of `text_len` bytes of armored text.
+///
+/// useful for sizing the output buffer of [`dearmor_into`]. every four
+/// characters decode to at most three bytes, hence `text_len / 4 * 3 + 3`.
+/// the arithmetic saturates instead of overflowing.
+pub fn max_decoded_len(text_len: usize) -> usize {
+    text_len
+        .saturating_div(4)
+        .saturating_mul(3)
+        .saturating_add(3)
+}
+
 /// parse an armored envelope from `text` into `out`.
 ///
 /// returns the number of bytes written. decoding never writes past `out`:
 /// returns [`Error::BadLength`] if the decoded envelope does not fit.
 /// returns [`Error::BadKey`] for malformed armor.
+///
+/// on error, every byte already decoded into `out` is zeroed before
+/// returning; bytes past that prefix are left untouched.
 ///
 /// # Examples
 ///
@@ -86,13 +111,23 @@ pub fn armor_into(envelope: &[u8], out: &mut [u8]) -> Result<usize, Error> {
 /// assert_eq!(&out[..n], b"hello");
 /// ```
 pub fn dearmor_into(text: &[u8], out: &mut [u8]) -> Result<usize, Error> {
+    let mut dec = Decoder::new(out);
+    match decode_into(text, &mut dec) {
+        Ok(n) => Ok(n),
+        Err(err) => {
+            dec.clear_written();
+            Err(err)
+        }
+    }
+}
+
+fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
     let mut rest = text;
     let first = next_line(&mut rest).ok_or(Error::BadKey)?;
     if first != BEGIN {
         return Err(Error::BadKey);
     }
 
-    let mut dec = Decoder::new(out);
     let mut ended = false;
     while let Some(line) = next_line(&mut rest) {
         if line == END {
@@ -146,7 +181,7 @@ pub fn to_armor(envelope: &[u8]) -> Result<alloc::string::String, Error> {
 pub fn from_armor(text: &str) -> Result<alloc::vec::Vec<u8>, Error> {
     use alloc::vec;
 
-    let cap = text.len() / 4 * 3 + 3;
+    let cap = max_decoded_len(text.len());
     let mut out = vec![0u8; cap];
     let n = dearmor_into(text.as_bytes(), &mut out)?;
     out.truncate(n);
@@ -325,11 +360,16 @@ impl<'a> Decoder<'a> {
         Ok(())
     }
 
-    fn finish(self) -> Result<usize, Error> {
+    fn finish(&self) -> Result<usize, Error> {
         if self.qlen != 0 {
             return Err(Error::BadKey);
         }
         Ok(self.pos)
+    }
+
+    // zero the prefix written so far, leaving the rest of `out` untouched.
+    fn clear_written(&mut self) {
+        self.out[..self.pos].fill(0);
     }
 }
 
@@ -372,6 +412,24 @@ mod tests {
             let n = d.finish().unwrap();
             assert_eq!(&out[..n], expected, "decode {input:?}");
         }
+    }
+
+    #[test]
+    fn armor_len_counts_markers_and_lines() {
+        // empty: begin newline end newline
+        assert_eq!(armor_len(0), BEGIN.len() + 1 + END.len() + 1);
+        // 3 bytes: one 4-column data line
+        assert_eq!(armor_len(3), BEGIN.len() + 1 + 4 + 1 + END.len() + 1);
+        // 48 bytes: exactly one full 64-column line
+        assert_eq!(armor_len(48), BEGIN.len() + 1 + 64 + 1 + END.len() + 1);
+        // 49 bytes: a full line plus a 4-column line
+        assert_eq!(armor_len(49), BEGIN.len() + 1 + 68 + 2 + END.len() + 1);
+    }
+
+    #[test]
+    fn sizing_helpers_saturate() {
+        assert_eq!(armor_len(usize::MAX), usize::MAX);
+        assert_eq!(max_decoded_len(usize::MAX), usize::MAX / 4 * 3 + 3);
     }
 
     #[test]

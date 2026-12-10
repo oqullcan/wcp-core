@@ -1,7 +1,7 @@
 #![cfg(feature = "armor")]
 
 use wcp_core::Error;
-use wcp_core::armor::{armor_into, dearmor_into, from_armor, to_armor};
+use wcp_core::armor::{armor_into, armor_len, dearmor_into, from_armor, max_decoded_len, to_armor};
 
 const BEGIN: &str = "-----BEGIN WCP ENCRYPTED FILE-----";
 const END: &str = "-----END WCP ENCRYPTED FILE-----";
@@ -16,10 +16,23 @@ fn roundtrip(bytes: &[u8]) {
     let text = to_armor(bytes).unwrap();
     assert!(text.starts_with(&format!("{BEGIN}\n")));
     assert!(text.ends_with(&format!("{END}\n")));
+    // the sizing helper is exact for the armored form
+    assert_eq!(
+        text.len(),
+        armor_len(bytes.len()),
+        "armor_len {}",
+        bytes.len()
+    );
+    // and the decoded bound covers the payload
+    assert!(
+        max_decoded_len(text.len()) >= bytes.len(),
+        "max_decoded_len {}",
+        bytes.len()
+    );
     assert_eq!(from_armor(&text).unwrap(), bytes);
 
-    // no-alloc path
-    let mut text_buf = vec![0u8; text.len()];
+    // no-alloc path, with an exactly sized buffer
+    let mut text_buf = vec![0u8; armor_len(bytes.len())];
     let n = armor_into(bytes, &mut text_buf).unwrap();
     assert_eq!(&text_buf[..n], text.as_bytes());
 
@@ -30,7 +43,12 @@ fn roundtrip(bytes: &[u8]) {
 
 #[test]
 fn roundtrip_sizes() {
-    for len in [0, 1, 2, 3, 4, 5, 47, 48, 49, 63, 64, 65, 100, 255, 1000] {
+    // exhaustive sweep across every length around the quad and line boundaries
+    for len in 0..=300 {
+        roundtrip(&sample(len));
+    }
+    // keep the larger boundary cases
+    for len in [1000, 4096, 65536] {
         roundtrip(&sample(len));
     }
 }
@@ -233,6 +251,30 @@ fn short_line_must_be_last() {
 fn empty_data_line_is_rejected() {
     let text = format!("{BEGIN}\n\n{END}\n");
     assert_eq!(from_armor(&text), Err(Error::BadKey));
+}
+
+#[test]
+fn error_zeroes_partial_output() {
+    // a full line decodes to 48 bytes, then a non-canonical quad fails.
+    let full = "A".repeat(64);
+    let text = format!("{BEGIN}\n{full}\nAB==\n{END}\n");
+    let mut out = vec![0xAAu8; 64];
+    assert_eq!(dearmor_into(text.as_bytes(), &mut out), Err(Error::BadKey));
+    // the 48 decoded bytes are wiped...
+    assert!(out[..48].iter().all(|&b| b == 0));
+    // ...and nothing past the written prefix is touched.
+    assert!(out[48..].iter().all(|&b| b == 0xAA));
+}
+
+#[test]
+fn bad_length_zeroes_partial_output() {
+    let text = to_armor(&sample(100)).unwrap();
+    let mut out = vec![0xAAu8; 2];
+    assert_eq!(
+        dearmor_into(text.as_bytes(), &mut out),
+        Err(Error::BadLength)
+    );
+    assert_eq!(out, vec![0, 0]);
 }
 
 #[test]

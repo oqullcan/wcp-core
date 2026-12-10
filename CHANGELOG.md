@@ -10,7 +10,15 @@
   `Zeroizing<Vec<u8>>`; re-export `Zeroizing`.
 - enable `zeroize/alloc` explicitly from the `alloc` feature.
 - add `open_capped`/`open_psk_capped` and `Metadata::fits`, so untrusted
-  envelopes can be size-capped before allocating.
+  envelopes can be size-capped before allocating; a cap overflow is
+  `Error::TooLarge`.
+- zeroize the text encode/decode intermediates and require the canonical key
+  case.
+- add `armor::armor_len`/`max_decoded_len`, zero partial armor output on error
+  and batch the armor writer.
+- deny broken intra-doc links; add the mutants and criterion workflows.
+- refine the passphrase and terminal host contract and the passphrase example.
+- the corpus driver reports every failing case at once.
 - add a negative vector corpus driving every api surface.
 - run the whole test matrix daily and add a dependency canary on push.
 - fix `dearmor_into` rejecting a final line ending in `\r` without a newline.

@@ -20,6 +20,12 @@ pub enum Error {
     BadSuite,
     /// wrong byte length.
     BadLength,
+    /// envelope exceeds a caller-provided size cap.
+    ///
+    /// returned by the capped open functions before any allocation or crypto
+    /// when the implied plaintext length is greater than the cap. the envelope
+    /// may be well-formed: this is a policy limit, not a wire-format error.
+    TooLarge,
     /// invalid key bytes.
     BadKey,
     /// invalid psk.
@@ -71,6 +77,7 @@ impl Error {
             Self::BadVersion => "bad_version",
             Self::BadSuite => "bad_suite",
             Self::BadLength => "bad_length",
+            Self::TooLarge => "too_large",
             Self::BadKey => "bad_key",
             Self::BadPsk => "bad_psk",
             Self::BadSignature => "bad_signature",
@@ -85,6 +92,7 @@ impl fmt::Display for Error {
             Self::BadVersion => "bad version",
             Self::BadSuite => "bad suite",
             Self::BadLength => "bad length",
+            Self::TooLarge => "too large",
             Self::BadKey => "bad key",
             Self::BadPsk => "bad psk",
             Self::BadSignature => "bad signature",

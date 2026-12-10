@@ -64,11 +64,11 @@ fn cap_boundaries() {
     );
     assert_eq!(
         open_capped(&inf, keys.private(), &env, b"aad", pt.len() - 1),
-        Err(Error::BadLength)
+        Err(Error::TooLarge)
     );
     assert_eq!(
         open_capped(&inf, keys.private(), &env, b"aad", 0),
-        Err(Error::BadLength)
+        Err(Error::TooLarge)
     );
 
     // an empty payload fits a zero cap.
@@ -94,7 +94,7 @@ fn psk_cap_boundaries() {
     );
     assert_eq!(
         open_psk_capped(&inf, keys.private(), &psk, &env, b"aad", pt.len() - 1),
-        Err(Error::BadLength)
+        Err(Error::TooLarge)
     );
 }
 
@@ -145,7 +145,7 @@ fn huge_fake_envelope_is_rejected_without_allocating() {
     let err = open_capped(&inf, keys.private(), &bytes, b"", 4096).unwrap_err();
     let allocated = ALLOCATED.load(Ordering::SeqCst);
 
-    assert_eq!(err, Error::BadLength);
+    assert_eq!(err, Error::TooLarge);
     assert!(
         allocated < 1 << 20,
         "rejected envelope allocated {allocated} bytes"

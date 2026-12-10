@@ -79,7 +79,7 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo check --all-features --target i686-unknown-linux-gnu
         if: matrix.toolchain == 'stable'
-      - run: cargo doc --all-features --no-deps
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps --document-private-items
         if: matrix.toolchain == 'stable'
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'

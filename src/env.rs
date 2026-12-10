@@ -940,14 +940,14 @@ fn open_with_limit(
 ) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
     if env.metadata().payload_len > max {
-        return Err(Error::BadLength);
+        return Err(Error::TooLarge);
     }
     open_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, aad)
 }
 
 /// open an envelope, rejecting it if the plaintext would exceed `max` bytes.
 ///
-/// same as [`open`], but the envelope is rejected with [`Error::BadLength`]
+/// same as [`open`], but the envelope is rejected with [`Error::TooLarge`]
 /// before any allocation or crypto when its implied plaintext length
 /// (`ct.len() - TAG_LEN`) is greater than `max`. use this for untrusted input,
 /// with a cap you chose, e.g. `16 << 20` for 16 MiB.
@@ -965,7 +965,7 @@ fn open_with_limit(
 /// assert_eq!(open_capped(&ctx, keys.private(), &env, b"", 1 << 20).unwrap(), b"payload");
 /// assert_eq!(
 ///     open_capped(&ctx, keys.private(), &env, b"", 3),
-///     Err(Error::BadLength),
+///     Err(Error::TooLarge),
 /// );
 /// # }
 /// ```
@@ -1193,14 +1193,14 @@ fn open_psk_with_limit(
 ) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
     if env.metadata().payload_len > max {
-        return Err(Error::BadLength);
+        return Err(Error::TooLarge);
     }
     open_psk_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, psk, &env, aad)
 }
 
 /// open a psk envelope, rejecting it if the plaintext would exceed `max` bytes.
 ///
-/// same as [`open_psk`], but the envelope is rejected with [`Error::BadLength`]
+/// same as [`open_psk`], but the envelope is rejected with [`Error::TooLarge`]
 /// before any allocation or crypto when its implied plaintext length
 /// (`ct.len() - TAG_LEN`) is greater than `max`.
 ///
@@ -1221,7 +1221,7 @@ fn open_psk_with_limit(
 /// );
 /// assert_eq!(
 ///     open_psk_capped(&ctx, keys.private(), &psk, &env, b"", 3),
-///     Err(Error::BadLength),
+///     Err(Error::TooLarge),
 /// );
 /// # }
 /// ```

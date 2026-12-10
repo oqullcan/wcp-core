@@ -3,8 +3,10 @@ pub use wcp_core::Zeroizing
 pub use wcp_core::rand_core
 pub mod wcp_core::armor
 pub fn wcp_core::armor::armor_into(&[u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+pub fn wcp_core::armor::armor_len(usize) -> usize
 pub fn wcp_core::armor::dearmor_into(&[u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::armor::from_armor(&str) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::armor::max_decoded_len(usize) -> usize
 pub fn wcp_core::armor::to_armor(&[u8]) -> core::result::Result<alloc::string::String, wcp_core::err::Error>
 pub mod wcp_core::env
 pub struct wcp_core::env::Envelope<'a>
@@ -83,6 +85,7 @@ pub wcp_core::err::Error::BadSignature
 pub wcp_core::err::Error::BadSuite
 pub wcp_core::err::Error::BadVersion
 pub wcp_core::err::Error::Crypto
+pub wcp_core::err::Error::TooLarge
 impl wcp_core::err::Error
 pub const fn wcp_core::err::Error::code(self) -> &'static str
 pub const fn wcp_core::err::Error::is_authentication(self) -> bool
@@ -213,6 +216,7 @@ pub wcp_core::Error::BadSignature
 pub wcp_core::Error::BadSuite
 pub wcp_core::Error::BadVersion
 pub wcp_core::Error::Crypto
+pub wcp_core::Error::TooLarge
 impl wcp_core::err::Error
 pub const fn wcp_core::err::Error::code(self) -> &'static str
 pub const fn wcp_core::err::Error::is_authentication(self) -> bool

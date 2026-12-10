@@ -90,18 +90,36 @@ fn mixed_case() {
 }
 
 #[test]
-fn case_is_lenient_but_never_mixed() {
+fn canonical_case_is_required() {
     let keys = keys();
+    let public = keys.public().to_text();
+    let private = keys.private().to_text();
 
-    // bech32 decoders may accept a uniformly re-cased string; pin that so the
-    // rule is intentional: canonical output is lowercase public / uppercase
-    // secret, mixed case is rejected, uniform case is accepted.
-    let upper = keys.public().to_text().to_ascii_uppercase();
-    assert_eq!(&PublicKey::from_text(&upper).unwrap(), keys.public());
+    // canonical case: lowercase public, uppercase secret.
+    assert_eq!(&PublicKey::from_text(&public).unwrap(), keys.public());
+    assert_eq!(
+        PrivateKey::from_text(&private).unwrap().as_seed(),
+        keys.private().as_seed()
+    );
 
-    let lower = keys.private().to_text().to_ascii_lowercase();
-    let parsed = PrivateKey::from_text(&lower).unwrap();
-    assert_eq!(parsed.as_seed(), keys.private().as_seed());
+    // uniform but non-canonical case is rejected.
+    assert_eq!(
+        PublicKey::from_text(&public.to_ascii_uppercase()),
+        Err(Error::BadKey)
+    );
+    assert_eq!(
+        PrivateKey::from_text(&private.to_ascii_lowercase()).err(),
+        Some(Error::BadKey)
+    );
+
+    // mixed case is rejected.
+    let mixed_public = format!("{}{}", public[..1].to_ascii_uppercase(), &public[1..]);
+    assert_eq!(PublicKey::from_text(&mixed_public), Err(Error::BadKey));
+    let mixed_private = format!("{}{}", private[..1].to_ascii_lowercase(), &private[1..]);
+    assert_eq!(
+        PrivateKey::from_text(&mixed_private).err(),
+        Some(Error::BadKey)
+    );
 }
 
 #[test]

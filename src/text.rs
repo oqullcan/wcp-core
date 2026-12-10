@@ -14,12 +14,13 @@
 //! safe is the exact decoded length, the format version, the suite byte and
 //! the key's own structural validation, all checked after the checksum.
 //!
-//! decoding is strict: mixed case is rejected, the separator is the last
-//! `1`, the checksum must be the bech32 (not bech32m) one, and the prefix,
+//! decoding is strict: case must be canonical and uniform (lowercase for a
+//! public key, uppercase for a secret key), the separator is the last `1`,
+//! the checksum must be the bech32 (not bech32m) one, and the prefix,
 //! version, suite and length must all match exactly.
 
 use alloc::string::String;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::{Error, PrivateKey, PublicKey};
 
@@ -48,11 +49,18 @@ const BECH32_CONST: u32 = 1;
 #[cfg(test)]
 const BECH32M_CONST: u32 = 0x2bc8_30a3;
 
-/// key kind, selects the expected raw length.
+/// key kind, selects the expected raw length and text case.
 #[derive(Clone, Copy)]
 enum Kind {
     Public,
     Private,
+}
+
+impl Kind {
+    /// canonical text case: secret keys are uppercase.
+    fn upper(self) -> bool {
+        matches!(self, Kind::Private)
+    }
 }
 
 /// advance the bech32 checksum by one 5-bit value.
@@ -118,7 +126,11 @@ fn convert(groups: &str, skip: usize, out: &mut [u8]) -> Result<usize, Error> {
     let mut bits = 0u32;
     let mut index = 0usize;
     for b in groups.bytes() {
-        acc = (acc << 5) | u32::from(charset_value(b).ok_or(Error::BadKey)?);
+        let Some(value) = charset_value(b) else {
+            acc.zeroize();
+            return Err(Error::BadKey);
+        };
+        acc = (acc << 5) | u32::from(value);
         bits += 5;
         while bits >= 8 {
             bits -= 8;
@@ -132,7 +144,9 @@ fn convert(groups: &str, skip: usize, out: &mut [u8]) -> Result<usize, Error> {
             index += 1;
         }
     }
-    if bits >= 5 || (acc & ((1 << bits) - 1)) != 0 {
+    let padding_ok = bits < 5 && (acc & ((1 << bits) - 1)) == 0;
+    acc.zeroize();
+    if !padding_ok {
         return Err(Error::BadKey);
     }
     Ok(index)
@@ -186,6 +200,7 @@ fn encode_into(hrp: &str, payload: &[u8], upper: bool, out: &mut [u8]) -> Result
         out[n] = if upper { c.to_ascii_uppercase() } else { c };
         n += 1;
     }
+    acc.zeroize();
     debug_assert_eq!(n - start, groups);
 
     let mut chk = polymod_hrp(hrp);
@@ -223,14 +238,24 @@ fn decode(text: &str, hrp: &str, kind: Kind, expected: usize, out: &mut [u8]) ->
             has_upper = true;
         }
     }
-    if has_lower && has_upper {
+    // canonical case per kind, which also rules out mixed case.
+    let upper = kind.upper();
+    if (upper && has_lower) || (!upper && has_upper) {
         return Err(Error::BadKey);
     }
 
     let sep = text.rfind('1').ok_or(Error::BadKey)?;
     let got_hrp = &text[..sep];
     let data = &text[sep + 1..];
-    if got_hrp.is_empty() || !got_hrp.eq_ignore_ascii_case(hrp) {
+    let hrp_ok = got_hrp.len() == hrp.len()
+        && got_hrp.bytes().zip(hrp.bytes()).all(|(got, want)| {
+            got == if upper {
+                want.to_ascii_uppercase()
+            } else {
+                want
+            }
+        });
+    if got_hrp.is_empty() || !hrp_ok {
         return Err(Error::BadKey);
     }
     if data.len() < 6 || checksum_constant(got_hrp, data) != Some(BECH32_CONST) {
@@ -268,13 +293,13 @@ macro_rules! key_text {
         impl $ty {
             /// encode this key as text.
             pub fn to_text(&self) -> String {
-                let mut payload = [0u8; 2 + $len];
+                let mut payload = Zeroizing::new([0u8; 2 + $len]);
                 payload[0] = FORMAT_VERSION;
                 payload[1] = $suite;
                 payload[2..].copy_from_slice(self.$bytes());
                 let total = $hrp.len() + 1 + group_count(payload.len()) + 6;
                 let mut out = alloc::vec![0u8; total];
-                let n = encode_into($hrp, &payload, $upper, &mut out)
+                let n = encode_into($hrp, &payload[..], $upper, &mut out)
                     .expect("buffer is exactly sized");
                 debug_assert_eq!(n, total);
                 String::from_utf8(out).expect("ascii")
@@ -285,11 +310,11 @@ macro_rules! key_text {
             /// returns the text length. `out` must hold
             /// [`to_text`](Self::to_text)'s length, else `bad length`.
             pub fn to_text_into(&self, out: &mut [u8]) -> Result<usize, Error> {
-                let mut payload = [0u8; 2 + $len];
+                let mut payload = Zeroizing::new([0u8; 2 + $len]);
                 payload[0] = FORMAT_VERSION;
                 payload[1] = $suite;
                 payload[2..].copy_from_slice(self.$bytes());
-                encode_into($hrp, &payload, $upper, out)
+                encode_into($hrp, &payload[..], $upper, out)
             }
 
             /// decode a key from text.

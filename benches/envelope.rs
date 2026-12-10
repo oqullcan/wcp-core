@@ -310,8 +310,43 @@ fn hybrid(c: &mut Criterion) {
     group.finish();
 }
 
+// armor is optional; the group is empty when the feature is off.
+fn armor(c: &mut Criterion) {
+    #[cfg(feature = "armor")]
+    {
+        use wcp_core::armor::{armor_into, armor_len, dearmor_into, max_decoded_len};
+
+        // line-boundary sizes: every base64 quad and 64-column line edge.
+        const ARMOR_SIZES: &[usize] = &[0, 1, 2, 3, 47, 48, 49, 63, 64, 65, 192, 1024, 65536];
+
+        let mut group = c.benchmark_group("armor");
+        for &n in ARMOR_SIZES {
+            let data = vec![0xa5u8; n];
+            let mut text = vec![0u8; armor_len(n)];
+            let tn = armor_into(&data, &mut text).unwrap();
+            text.truncate(tn);
+
+            let mut text_buf = vec![0u8; armor_len(n)];
+            let mut out = vec![0u8; max_decoded_len(tn)];
+
+            group.throughput(Throughput::Bytes(n as u64));
+
+            group.bench_function(format!("armor_into/{n}"), |b| {
+                b.iter(|| armor_into(black_box(&data), black_box(text_buf.as_mut_slice())).unwrap())
+            });
+
+            group.bench_function(format!("dearmor_into/{n}"), |b| {
+                b.iter(|| dearmor_into(black_box(&text), black_box(out.as_mut_slice())).unwrap())
+            });
+        }
+        group.finish();
+    }
+    #[cfg(not(feature = "armor"))]
+    let _ = c;
+}
+
 #[cfg(feature = "hybrid")]
-criterion_group!(benches, suite, size, hybrid);
+criterion_group!(benches, suite, size, armor, hybrid);
 #[cfg(not(feature = "hybrid"))]
-criterion_group!(benches, suite, size);
+criterion_group!(benches, suite, size, armor);
 criterion_main!(benches);
