@@ -37,8 +37,7 @@ pub const ENC_LEN: usize = 1120;
 /// both combine x25519 with ml-kem-768.
 ///
 /// the variant that rejects non-contributory input is used. it checks at
-/// decapsulation only: parsing and encapsulation do not validate the x25519
-/// half of a public key.
+/// decapsulation only: x-wing parsing and encapsulation do not validate the x25519 half.
 pub(crate) type Kem = hpke::kem::XWingRejectNonContrib;
 
 /// public key.
@@ -79,9 +78,9 @@ impl Drop for PrivateKey {
 impl PublicKey {
     /// parse a public key.
     ///
-    /// a non-contributory (low-order) x25519 half is not rejected. sealing to
-    /// such a key succeeds, but opening the envelope fails with
-    /// [`Error::Crypto`].
+    /// a non-contributory (low-order) x25519 half is not rejected by x-wing
+    /// key parsing. sealing to such a key succeeds, but opening the envelope
+    /// fails with [`Error::Crypto`].
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() != PUBLIC_LEN {
             return Err(Error::BadLength);
