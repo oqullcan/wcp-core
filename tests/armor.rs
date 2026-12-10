@@ -127,7 +127,11 @@ fn mangled_encodings_are_rejected() {
     ];
     for (name, input) in cases {
         let mut out = [0u8; 32];
-        assert_eq!(dearmor_into(input, &mut out), Err(Error::BadKey), "{name}");
+        assert_eq!(
+            dearmor_into(input, &mut out),
+            Err(Error::BadArmor),
+            "{name}"
+        );
     }
 }
 
@@ -138,18 +142,21 @@ fn long_line_is_rejected_without_large_output() {
     let long = "A".repeat(1 << 20);
     let text = format!("{BEGIN}\n{long}\n{END}\n");
     let mut out = [];
-    assert_eq!(dearmor_into(text.as_bytes(), &mut out), Err(Error::BadKey));
+    assert_eq!(
+        dearmor_into(text.as_bytes(), &mut out),
+        Err(Error::BadArmor)
+    );
 }
 
 #[test]
 fn wrong_markers_are_rejected() {
     let text = to_armor(b"payload").unwrap();
     let bad_begin = text.replacen(BEGIN, "-----BEGIN WCP FILE-----", 1);
-    assert_eq!(from_armor(&bad_begin), Err(Error::BadKey));
+    assert_eq!(from_armor(&bad_begin), Err(Error::BadArmor));
     let bad_end = text.replacen(END, "-----END WCP FILE-----", 1);
-    assert_eq!(from_armor(&bad_end), Err(Error::BadKey));
-    assert_eq!(from_armor(&format!("{END}\n")), Err(Error::BadKey));
-    assert_eq!(from_armor(""), Err(Error::BadKey));
+    assert_eq!(from_armor(&bad_end), Err(Error::BadArmor));
+    assert_eq!(from_armor(&format!("{END}\n")), Err(Error::BadArmor));
+    assert_eq!(from_armor(""), Err(Error::BadArmor));
 }
 
 #[test]
@@ -158,14 +165,14 @@ fn over_long_line_is_rejected() {
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
     lines[1].push('A');
     let bad = lines.join("\n") + "\n";
-    assert_eq!(from_armor(&bad), Err(Error::BadKey));
+    assert_eq!(from_armor(&bad), Err(Error::BadArmor));
 }
 
 #[test]
 fn bad_padding_is_rejected() {
     for body in ["A===", "AA=A", "A=AA", "AB==", "AAB=", "AAA==", "AAAA===="] {
         let text = format!("{BEGIN}\n{body}\n{END}\n");
-        assert_eq!(from_armor(&text), Err(Error::BadKey), "{body}");
+        assert_eq!(from_armor(&text), Err(Error::BadArmor), "{body}");
     }
 
     // canonical padding still decodes
@@ -184,7 +191,7 @@ fn non_canonical_trailing_bits_are_rejected() {
     // 'B' has non-zero low bits where padding follows
     for body in ["AB==", "AAB="] {
         let text = format!("{BEGIN}\n{body}\n{END}\n");
-        assert_eq!(from_armor(&text), Err(Error::BadKey), "{body}");
+        assert_eq!(from_armor(&text), Err(Error::BadArmor), "{body}");
     }
 }
 
@@ -192,19 +199,22 @@ fn non_canonical_trailing_bits_are_rejected() {
 fn embedded_whitespace_is_rejected() {
     for body in ["AAAA AAAA", "AAAA\tAAAA", "AAAA\rAAAA"] {
         let text = format!("{BEGIN}\n{body}\n{END}\n");
-        assert_eq!(from_armor(&text), Err(Error::BadKey), "{body:?}");
+        assert_eq!(from_armor(&text), Err(Error::BadArmor), "{body:?}");
     }
 }
 
 #[test]
 fn trailing_data_is_rejected() {
     let text = to_armor(b"payload").unwrap();
-    assert_eq!(from_armor(&(text.clone() + "junk\n")), Err(Error::BadKey));
-    assert_eq!(from_armor(&(text.clone() + "\n")), Err(Error::BadKey));
-    assert_eq!(from_armor(&(text.clone() + " ")), Err(Error::BadKey));
+    assert_eq!(from_armor(&(text.clone() + "junk\n")), Err(Error::BadArmor));
+    assert_eq!(from_armor(&(text.clone() + "\n")), Err(Error::BadArmor));
+    assert_eq!(from_armor(&(text.clone() + " ")), Err(Error::BadArmor));
     // a whitespace-only line after END is still trailing data.
-    assert_eq!(from_armor(&(text.clone() + "\n   \n")), Err(Error::BadKey));
-    assert_eq!(from_armor(&(text + "\r\n")), Err(Error::BadKey));
+    assert_eq!(
+        from_armor(&(text.clone() + "\n   \n")),
+        Err(Error::BadArmor)
+    );
+    assert_eq!(from_armor(&(text + "\r\n")), Err(Error::BadArmor));
 }
 
 #[test]
@@ -214,7 +224,7 @@ fn leading_whitespace_is_rejected() {
     for prefix in ["\n", "\n\n", "   \n", "\r\n", " \r\n"] {
         assert_eq!(
             from_armor(&format!("{prefix}{text}")),
-            Err(Error::BadKey),
+            Err(Error::BadArmor),
             "{prefix:?}"
         );
     }
@@ -223,7 +233,7 @@ fn leading_whitespace_is_rejected() {
 #[test]
 fn whitespace_only_input_is_rejected() {
     for text in ["\n", "   \n", "\r\n"] {
-        assert_eq!(from_armor(text), Err(Error::BadKey), "{text:?}");
+        assert_eq!(from_armor(text), Err(Error::BadArmor), "{text:?}");
     }
 }
 
@@ -232,15 +242,15 @@ fn truncated_end_is_rejected() {
     let text = to_armor(b"payload").unwrap();
     let cut = text.trim_end_matches('\n');
     let without_end = cut.rsplit_once('\n').unwrap().0;
-    assert_eq!(from_armor(without_end), Err(Error::BadKey));
+    assert_eq!(from_armor(without_end), Err(Error::BadArmor));
     let partial = format!("{}\n{}", without_end, &END[..10]);
-    assert_eq!(from_armor(&partial), Err(Error::BadKey));
+    assert_eq!(from_armor(&partial), Err(Error::BadArmor));
 }
 
 #[test]
 fn short_line_must_be_last() {
     let bad = format!("{BEGIN}\nAAAA\nAAAA\n{END}\n");
-    assert_eq!(from_armor(&bad), Err(Error::BadKey));
+    assert_eq!(from_armor(&bad), Err(Error::BadArmor));
 
     let full = "A".repeat(64);
     let ok = format!("{BEGIN}\n{full}\nAAAA\n{END}\n");
@@ -250,7 +260,7 @@ fn short_line_must_be_last() {
 #[test]
 fn empty_data_line_is_rejected() {
     let text = format!("{BEGIN}\n\n{END}\n");
-    assert_eq!(from_armor(&text), Err(Error::BadKey));
+    assert_eq!(from_armor(&text), Err(Error::BadArmor));
 }
 
 #[test]
@@ -259,7 +269,10 @@ fn error_zeroes_partial_output() {
     let full = "A".repeat(64);
     let text = format!("{BEGIN}\n{full}\nAB==\n{END}\n");
     let mut out = vec![0xAAu8; 64];
-    assert_eq!(dearmor_into(text.as_bytes(), &mut out), Err(Error::BadKey));
+    assert_eq!(
+        dearmor_into(text.as_bytes(), &mut out),
+        Err(Error::BadArmor)
+    );
     // the 48 decoded bytes are wiped...
     assert!(out[..48].iter().all(|&b| b == 0));
     // ...and nothing past the written prefix is touched.

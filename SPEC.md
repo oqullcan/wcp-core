@@ -290,7 +290,8 @@ humans and may change.
 | `bad_suite` | suite id is unknown to this build | `bad suite` |
 | `bad_length` | buffer, key, info, psk or export length is wrong | `bad length` |
 | `too_large` | envelope plaintext would exceed a caller-provided cap | `too large` |
-| `bad_key` | key bytes or armor are malformed | `bad key` |
+| `bad_key` | key bytes are malformed | `bad key` |
+| `bad_armor` | armor text is malformed: markers, line length, charset, padding, trailing bits or trailing data | `bad armor` |
 | `bad_psk` | psk key or id is empty or too long, or the key is under 32 bytes | `bad psk` |
 | `bad_signature` | ml-dsa signature verification failed | `bad signature` |
 | `crypto` | open or seal failed: wrong key, bad tag, wrong aad or tampering, merged on purpose | `crypto error` |

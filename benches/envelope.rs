@@ -116,10 +116,6 @@ fn suite(c: &mut Criterion) {
         })
     });
 
-    group.bench_function("parse", |b| {
-        b.iter(|| Envelope::parse(black_box(&sealed)).unwrap())
-    });
-
     let mut aad_buf = [0u8; HEADER_LEN + AAD.len()];
     let mut env_buf = [0u8; HEADER_LEN + ENC_LEN + PAYLOAD.len() + TAG_LEN];
     group.bench_function("seal_inout_with_rng", |b| {
@@ -260,6 +256,13 @@ fn size(c: &mut Criterion) {
                 )
                 .unwrap()
             })
+        });
+
+        // parsing frames the envelope without touching the payload, so the
+        // cost should stay flat as n grows: measured per envelope.
+        group.throughput(Throughput::Elements(1));
+        group.bench_function(format!("parse/{n}"), |b| {
+            b.iter(|| Envelope::parse(black_box(&sealed)).unwrap())
         });
     }
 

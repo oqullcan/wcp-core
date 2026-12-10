@@ -55,8 +55,8 @@ jobs:
             echo "tag commit does not bump the version ($current), tag the release commit"
             exit 1
           fi
-      - run: cargo test --workspace --all-features
-      - run: cargo package
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo package --locked
       # a rerun after a manual publish must not fail on an existing version
       - name: check if already published
         id: published
@@ -76,7 +76,7 @@ jobs:
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
         if: steps.published.outputs.published != 'true'
-      - run: cargo publish
+      - run: cargo publish --locked
         if: steps.published.outputs.published != 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

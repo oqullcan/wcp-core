@@ -47,6 +47,37 @@ impl<'a> Envelope<'a> {
         self.suite
     }
 
+    /// whether the envelope uses the hybrid suite.
+    ///
+    /// true only for the x-wing suite, which exists with the `hybrid-inout`
+    /// feature; always false in a default build. use this to express a
+    /// fail-closed policy instead of comparing [`suite`](Self::suite) to a
+    /// magic number.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// assert!(!Envelope::parse(&bytes).unwrap().is_hybrid());
+    /// # }
+    /// ```
+    pub fn is_hybrid(&self) -> bool {
+        #[cfg(feature = "hybrid-inout")]
+        {
+            self.suite == crate::hybrid::SUITE
+        }
+        #[cfg(not(feature = "hybrid-inout"))]
+        {
+            false
+        }
+    }
+
     /// encapsulated key.
     pub fn enc(&self) -> &'a [u8] {
         self.enc
@@ -1272,9 +1303,15 @@ pub fn open_psk_owned(
 
 /// export a secret from a base-mode envelope.
 ///
-/// the hpke exporter does not authenticate the ciphertext, so this ignores
-/// `aad` and accepts tampered envelopes. call `open` first when authenticity
-/// matters. this uses base mode only; use `export_psk` for psk envelopes.
+/// the hpke exporter does not authenticate the ciphertext: this ignores `aad`
+/// and accepts tampered envelopes. for untrusted input use
+/// [`export_authenticated`], which opens first, or call [`open`] yourself.
+///
+/// because `aad` is ignored, the caller's exporter `ctx` must bind the mode
+/// (base vs psk) and the suite whenever a key or context is shared across
+/// them.
+///
+/// this uses base mode only; use [`export_psk`] for psk envelopes.
 ///
 /// # Examples
 ///
@@ -1340,7 +1377,13 @@ pub fn export_authenticated(
 
 /// export a secret from a psk envelope.
 ///
-/// like `export`, the hpke exporter does not authenticate the ciphertext.
+/// like [`export`], the hpke exporter does not authenticate the ciphertext: it
+/// ignores `aad` and does not check the psk. for untrusted input use
+/// [`export_psk_authenticated`], which opens first.
+///
+/// because `aad` is ignored, the caller's exporter `ctx` must bind the mode
+/// (psk vs base, including the psk id) and the suite whenever a key or context
+/// is shared across them.
 ///
 /// # Examples
 ///

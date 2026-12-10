@@ -28,6 +28,14 @@ pub enum Error {
     TooLarge,
     /// invalid key bytes.
     BadKey,
+    /// malformed armor text.
+    ///
+    /// the begin or end marker is wrong or missing, a line is too long or an
+    /// empty or short line is not the last data line, a character is outside
+    /// the base64 alphabet (including embedded whitespace and invalid utf-8),
+    /// padding or trailing bits are non-canonical, or data follows the end
+    /// marker. a too-small output buffer is [`Error::BadLength`], not this.
+    BadArmor,
     /// invalid psk.
     ///
     /// the psk key and id must both be non-empty, the key must be at least 32
@@ -79,6 +87,7 @@ impl Error {
             Self::BadLength => "bad_length",
             Self::TooLarge => "too_large",
             Self::BadKey => "bad_key",
+            Self::BadArmor => "bad_armor",
             Self::BadPsk => "bad_psk",
             Self::BadSignature => "bad_signature",
             Self::Crypto => "crypto",
@@ -94,6 +103,7 @@ impl fmt::Display for Error {
             Self::BadLength => "bad length",
             Self::TooLarge => "too large",
             Self::BadKey => "bad key",
+            Self::BadArmor => "bad armor",
             Self::BadPsk => "bad psk",
             Self::BadSignature => "bad signature",
             Self::Crypto => "crypto error",

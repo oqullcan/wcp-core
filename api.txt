@@ -14,6 +14,7 @@ impl<'a> wcp_core::env::Envelope<'a>
 pub fn wcp_core::env::Envelope<'a>::ct(&self) -> &'a [u8]
 pub fn wcp_core::env::Envelope<'a>::enc(&self) -> &'a [u8]
 pub fn wcp_core::env::Envelope<'a>::encode(&self) -> alloc::vec::Vec<u8>
+pub fn wcp_core::env::Envelope<'a>::is_hybrid(&self) -> bool
 pub fn wcp_core::env::Envelope<'a>::metadata(&self) -> wcp_core::env::Metadata
 pub fn wcp_core::env::Envelope<'a>::parse(&'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::env::Envelope<'a>::suite(&self) -> u8
@@ -78,6 +79,7 @@ pub fn wcp_core::env::seal_psk_with_rng(&[u8], &wcp_core::key::PublicKey, &wcp_c
 pub fn wcp_core::env::seal_with_rng(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut impl rand_core::CryptoRng) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub mod wcp_core::err
 #[non_exhaustive] pub enum wcp_core::err::Error
+pub wcp_core::err::Error::BadArmor
 pub wcp_core::err::Error::BadKey
 pub wcp_core::err::Error::BadLength
 pub wcp_core::err::Error::BadPsk
@@ -209,6 +211,7 @@ pub fn wcp_core::sig::verify(&[u8], &[u8], &[u8]) -> core::result::Result<(), wc
 pub fn wcp_core::sig::verify_with_context(&[u8], &[u8], &[u8], &[u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub mod wcp_core::text
 #[non_exhaustive] pub enum wcp_core::Error
+pub wcp_core::Error::BadArmor
 pub wcp_core::Error::BadKey
 pub wcp_core::Error::BadLength
 pub wcp_core::Error::BadPsk
@@ -239,6 +242,7 @@ impl<'a> wcp_core::env::Envelope<'a>
 pub fn wcp_core::env::Envelope<'a>::ct(&self) -> &'a [u8]
 pub fn wcp_core::env::Envelope<'a>::enc(&self) -> &'a [u8]
 pub fn wcp_core::env::Envelope<'a>::encode(&self) -> alloc::vec::Vec<u8>
+pub fn wcp_core::env::Envelope<'a>::is_hybrid(&self) -> bool
 pub fn wcp_core::env::Envelope<'a>::metadata(&self) -> wcp_core::env::Metadata
 pub fn wcp_core::env::Envelope<'a>::parse(&'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::env::Envelope<'a>::suite(&self) -> u8

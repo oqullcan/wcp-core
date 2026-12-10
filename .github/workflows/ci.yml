@@ -36,7 +36,7 @@ jobs:
         with:
           toolchain: ${{ matrix.toolchain }}
           components: clippy, rustfmt
-          targets: wasm32-unknown-unknown,thumbv7em-none-eabihf,i686-unknown-linux-gnu
+          targets: wasm32-unknown-unknown,wasm32-wasip1,thumbv7em-none-eabihf,i686-unknown-linux-gnu
       # msrv job checks and tests the root package. interop is a separate
       # workspace member because hpke-rs needs a newer toolchain.
       - run: cargo check --all-features --all-targets
@@ -68,6 +68,8 @@ jobs:
       - run: cargo test --no-default-features
         if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
+        if: matrix.toolchain == 'stable'
+      - run: cargo check --no-default-features --features wasm --target wasm32-wasip1
         if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features hybrid-inout
         if: matrix.toolchain == 'stable'

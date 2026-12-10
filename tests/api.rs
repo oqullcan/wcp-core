@@ -1,8 +1,8 @@
 #![cfg(feature = "std")]
 
 use wcp_core::{
-    ENC_LEN, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export, info,
-    info_into, open, open_inout, seal,
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export,
+    info, info_into, open, open_inout, seal,
 };
 
 #[test]
@@ -258,4 +258,30 @@ fn export_is_deterministic() {
     let mut d = [0u8; 32];
     export(&inf, kp.private(), &bad, b"ctx", &mut d).unwrap();
     assert_eq!(a, d);
+}
+
+#[test]
+fn suite_accessor_default() {
+    let kp = KeyPair::generate();
+    let inf = info(b"app", b"suite").unwrap();
+    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let parsed = Envelope::parse(&env).unwrap();
+    assert_eq!(parsed.suite(), SUITE);
+    assert!(!parsed.is_hybrid());
+}
+
+#[cfg(feature = "hybrid-inout")]
+#[test]
+fn suite_accessor_hybrid() {
+    let kp = wcp_core::hybrid::KeyPair::generate();
+    let inf = info(b"app", b"suite").unwrap();
+    let env = wcp_core::hybrid::seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let parsed = Envelope::parse(&env).unwrap();
+    assert_eq!(parsed.suite(), wcp_core::hybrid::SUITE);
+    assert!(parsed.is_hybrid());
+
+    // a default-suite envelope in the same build is still not hybrid.
+    let kp = KeyPair::generate();
+    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    assert!(!Envelope::parse(&env).unwrap().is_hybrid());
 }

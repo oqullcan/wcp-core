@@ -16,6 +16,9 @@
 //! trailing bits must be canonical, and only base64 alphabet characters are
 //! accepted (no embedded whitespace). the newline after the end marker is
 //! optional; any other data after it is rejected.
+//!
+//! malformed armor text returns [`Error::BadArmor`]; a too-small output
+//! buffer or an unrepresentable length returns [`Error::BadLength`].
 
 use crate::Error;
 
@@ -95,7 +98,7 @@ pub fn max_decoded_len(text_len: usize) -> usize {
 ///
 /// returns the number of bytes written. decoding never writes past `out`:
 /// returns [`Error::BadLength`] if the decoded envelope does not fit.
-/// returns [`Error::BadKey`] for malformed armor.
+/// returns [`Error::BadArmor`] for malformed armor.
 ///
 /// on error, every byte already decoded into `out` is zeroed before
 /// returning; bytes past that prefix are left untouched.
@@ -123,9 +126,9 @@ pub fn dearmor_into(text: &[u8], out: &mut [u8]) -> Result<usize, Error> {
 
 fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
     let mut rest = text;
-    let first = next_line(&mut rest).ok_or(Error::BadKey)?;
+    let first = next_line(&mut rest).ok_or(Error::BadArmor)?;
     if first != BEGIN {
-        return Err(Error::BadKey);
+        return Err(Error::BadArmor);
     }
 
     let mut ended = false;
@@ -135,13 +138,13 @@ fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
             break;
         }
         if line.is_empty() || line.len() > LINE {
-            return Err(Error::BadKey);
+            return Err(Error::BadArmor);
         }
         // a short line can only be the last data line
         if line.len() < LINE {
             let mut peek = rest;
             if next_line(&mut peek) != Some(END) {
-                return Err(Error::BadKey);
+                return Err(Error::BadArmor);
             }
         }
         for &c in line {
@@ -150,12 +153,15 @@ fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
     }
 
     if !ended || !rest.is_empty() {
-        return Err(Error::BadKey);
+        return Err(Error::BadArmor);
     }
     dec.finish()
 }
 
 /// armor an envelope into a new string.
+///
+/// returns [`Error::BadLength`] if the armored length does not fit, or
+/// [`Error::BadArmor`] if the encoded text is not valid utf-8 (it always is).
 ///
 /// # Examples
 ///
@@ -171,12 +177,13 @@ pub fn to_armor(envelope: &[u8]) -> Result<alloc::string::String, Error> {
     let mut buf = vec![0u8; need];
     let n = armor_into(envelope, &mut buf)?;
     buf.truncate(n);
-    String::from_utf8(buf).map_err(|_| Error::BadKey)
+    String::from_utf8(buf).map_err(|_| Error::BadArmor)
 }
 
 /// parse an armored envelope into a new vector.
 ///
-/// the allocation is bounded by the input text length.
+/// returns [`Error::BadArmor`] for malformed armor. the allocation is bounded
+/// by the input text length, so this never returns [`Error::BadLength`].
 #[cfg(feature = "alloc")]
 pub fn from_armor(text: &str) -> Result<alloc::vec::Vec<u8>, Error> {
     use alloc::vec;
@@ -308,7 +315,7 @@ impl<'a> Decoder<'a> {
 
     fn push(&mut self, c: u8) -> Result<(), Error> {
         if self.done {
-            return Err(Error::BadKey);
+            return Err(Error::BadArmor);
         }
         self.quad[self.qlen] = c;
         self.qlen += 1;
@@ -322,18 +329,18 @@ impl<'a> Decoder<'a> {
         let q = self.quad;
         let pad = q.iter().rev().take_while(|&&c| c == PAD).count();
         if pad > 2 {
-            return Err(Error::BadKey);
+            return Err(Error::BadArmor);
         }
 
         let mut v = [0u8; 4];
         for i in 0..4 - pad {
-            v[i] = val(q[i]).ok_or(Error::BadKey)?;
+            v[i] = val(q[i]).ok_or(Error::BadArmor)?;
         }
         if pad == 1 && v[2] & 0b11 != 0 {
-            return Err(Error::BadKey);
+            return Err(Error::BadArmor);
         }
         if pad == 2 && v[1] & 0b1111 != 0 {
-            return Err(Error::BadKey);
+            return Err(Error::BadArmor);
         }
 
         let n = (v[0] as u32) << 18 | (v[1] as u32) << 12 | (v[2] as u32) << 6 | v[3] as u32;
@@ -362,7 +369,7 @@ impl<'a> Decoder<'a> {
 
     fn finish(&self) -> Result<usize, Error> {
         if self.qlen != 0 {
-            return Err(Error::BadKey);
+            return Err(Error::BadArmor);
         }
         Ok(self.pos)
     }
@@ -450,7 +457,7 @@ mod tests {
             if err.is_none() {
                 err = d.finish().err();
             }
-            assert_eq!(err, Some(Error::BadKey), "{input:?}");
+            assert_eq!(err, Some(Error::BadArmor), "{input:?}");
         }
     }
 }

@@ -205,22 +205,32 @@ fn tamper_matrix() {
 }
 
 #[test]
-fn low_order_x25519_component_rejected() {
+fn low_order_x25519_public_key() {
     let kp = KeyPair::from_ikm(&[0x21; 32]).unwrap();
     let mut pk = kp.public().as_bytes().to_vec();
     let n = pk.len();
     // x-wing public key is ml-kem ek || x25519 pk
     pk[n - 32..].fill(0);
 
-    // parsing only checks the length and the ml-kem component, not x25519.
-    let pk = PublicKey::from_bytes(&pk).expect("zero x25519 component parses as a public key");
+    // parsing checks the length and the ml-kem component, not x25519: the
+    // all-zero point is accepted.
+    let low = PublicKey::from_bytes(&pk).expect("zero x25519 component parses as a public key");
+
     let inf = info(b"app", b"low-order").unwrap();
     // encapsulation does not validate the recipient x25519 component either:
-    // the sender derives a shared secret with the low-order point while the
-    // recipient derives a different one, so opening must fail with Crypto.
-    let env =
-        h_seal(&inf, &pk, b"x", b"").expect("encapsulation does not validate the x25519 component");
+    // the sender's x25519 shared secret with the low-order point is all zeros.
+    let env = h_seal(&inf, &low, b"x", b"")
+        .expect("encapsulation does not validate the x25519 component");
+
+    // the recipient derives a different, non-zero x25519 secret with its
+    // honest key, so the derived aead key differs and opening fails.
     assert_eq!(h_open(&inf, kp.private(), &env, b""), Err(Error::Crypto));
+    let mut out = [0u8; 1];
+    let mut aad_buf = [0u8; HEADER_LEN];
+    assert_eq!(
+        open_inout(&inf, kp.private(), &env, b"", &mut aad_buf, &mut out),
+        Err(Error::Crypto)
+    );
 }
 
 #[test]
