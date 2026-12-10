@@ -1125,6 +1125,43 @@ pub fn export(
     export_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, ctx, out)
 }
 
+/// export a secret from a base-mode envelope after authenticating it.
+///
+/// [`export`] does not authenticate the envelope: a tampered one silently
+/// yields a different secret. this variant closes that gap by first opening
+/// the envelope with [`open_owned`] (aad `b""`) and dropping the zeroized
+/// plaintext, then calling [`export`]. the cost is one extra open.
+///
+/// use [`export`] directly when you have already opened the envelope, to
+/// avoid opening it twice.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{KeyPair, export_authenticated, info, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// let mut secret = [0u8; 32];
+/// export_authenticated(&ctx, keys.private(), &env, b"export", &mut secret).unwrap();
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn export_authenticated(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    drop(open_owned(info, sk, bytes, b"")?);
+    export(info, sk, bytes, ctx, out)
+}
+
 /// export a secret from a psk envelope.
 ///
 /// like `export`, the hpke exporter does not authenticate the ciphertext.
@@ -1156,4 +1193,39 @@ pub fn export_psk(
 ) -> Result<(), Error> {
     let env = Envelope::parse(bytes)?;
     export_psk_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, psk, &env, ctx, out)
+}
+
+/// export a secret from a psk envelope after authenticating it.
+///
+/// like [`export_authenticated`], but for psk envelopes: it opens with
+/// [`open_psk_owned`] (aad `b""`) before calling [`export_psk`], at the cost of
+/// one extra open.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{KeyPair, Psk, export_psk_authenticated, info, seal_psk};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// let mut secret = [0u8; 32];
+/// export_psk_authenticated(&ctx, keys.private(), &psk, &env, b"export", &mut secret).unwrap();
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn export_psk_authenticated(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    ctx: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    drop(open_psk_owned(info, sk, psk, bytes, b"")?);
+    export_psk(info, sk, psk, bytes, ctx, out)
 }

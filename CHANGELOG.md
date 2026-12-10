@@ -9,6 +9,8 @@
 - add `open_owned` and the psk/hybrid variants, returning
   `Zeroizing<Vec<u8>>`; re-export `Zeroizing`.
 - enable `zeroize/alloc` explicitly from the `alloc` feature.
+- add `export_authenticated` and `export_psk_authenticated` (base and
+  hybrid), which verify the envelope before exporting.
 - restructure the spec: conventions and grammar, document status, version
   and error registries, a complete vector table, security considerations and
   references.

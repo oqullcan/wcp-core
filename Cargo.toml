@@ -71,6 +71,11 @@ name = "secret"
 path = "tests/secret.rs"
 required-features = ["std"]
 
+[[test]]
+name = "export"
+path = "tests/export.rs"
+required-features = ["std"]
+
 [dev-dependencies]
 criterion = "0.8.2"
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }

@@ -326,6 +326,13 @@ properties an implementation must preserve.
   needs uniformly random ikm at least as long as the private seed.
 - `export` is not authentication: it ignores the ciphertext and tag and does
   not validate mode or psk. call `open` first when authenticity matters.
+- info domain separation: `info` is caller-chosen and never transmitted. use a
+  unique, fixed value per application and protocol; an empty or generic `info`
+  collides with any other hpke protocol using the same keypair. a prefix such
+  as `wcp-psk-v1:<context>` also binds the psk-vs-base choice and the suite.
+- input size: the allocating apis size their work by the envelope, which is
+  attacker-controlled. before opening an untrusted envelope, check
+  `bytes.len()` (or `Metadata::total`) against a cap you chose.
 - no forward secrecy: a compromised recipient seed decrypts past envelopes for
   that key; rotate keys if that matters.
 - metadata leakage: version, suite and plaintext length are visible, and there

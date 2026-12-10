@@ -53,7 +53,9 @@ impl<'a> core::clone::Clone for wcp_core::env::Psk<'a>
 pub fn wcp_core::env::Psk<'a>::clone(&self) -> Self
 impl<'a> core::marker::Copy for wcp_core::env::Psk<'a>
 pub fn wcp_core::env::export(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::env::export_authenticated(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::env::export_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::env::export_psk_authenticated(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::env::info(&[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::env::info_into(&mut [u8], &[u8], &[u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::env::open(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
@@ -136,7 +138,9 @@ pub const wcp_core::hybrid::PRIVATE_SEED_LEN: usize
 pub const wcp_core::hybrid::PUBLIC_LEN: usize
 pub const wcp_core::hybrid::SUITE: u8
 pub fn wcp_core::hybrid::export(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::hybrid::export_authenticated(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::hybrid::export_psk(&[u8], &wcp_core::hybrid::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::hybrid::export_psk_authenticated(&[u8], &wcp_core::hybrid::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::hybrid::open(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::hybrid::open_inout(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8], &mut [u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::hybrid::open_owned(&[u8], &wcp_core::hybrid::PrivateKey, &[u8], &[u8]) -> core::result::Result<zeroize::Zeroizing<alloc::vec::Vec<u8>>, wcp_core::err::Error>
@@ -312,7 +316,9 @@ pub const wcp_core::SUITE: u8
 pub const wcp_core::TAG_LEN: usize
 pub const wcp_core::VERSION: u8
 pub fn wcp_core::export(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::export_authenticated(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::export_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
+pub fn wcp_core::export_psk_authenticated(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], &mut [u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::info(&[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::info_into(&mut [u8], &[u8], &[u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::open(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
