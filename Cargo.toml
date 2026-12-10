@@ -56,6 +56,21 @@ name = "sig"
 path = "tests/sig.rs"
 required-features = ["sig"]
 
+[[test]]
+name = "text"
+path = "tests/text.rs"
+required-features = ["std", "text"]
+
+[[test]]
+name = "armor"
+path = "tests/armor.rs"
+required-features = ["std", "armor"]
+
+[[test]]
+name = "secret"
+path = "tests/secret.rs"
+required-features = ["std"]
+
 [dev-dependencies]
 criterion = "0.8.2"
 hpke = { version = "0.15.2", default-features = false, features = ["alloc", "hkdfsha2"] }
@@ -90,11 +105,13 @@ required-features = ["std", "sig"]
 [features]
 default = ["std"]
 std = ["alloc", "hpke/getrandom"]
-alloc = ["hpke/alloc"]
+alloc = ["hpke/alloc", "zeroize/alloc"]
 wasm = ["alloc"]
 sig = ["alloc", "dep:ml-dsa"]
 hybrid = ["alloc", "hybrid-inout"]
 hybrid-inout = ["hpke/x25519"]
+text = ["alloc"]
+armor = []
 
 [workspace]
 members = ["interop"]

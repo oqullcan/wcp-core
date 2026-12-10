@@ -77,6 +77,9 @@ let plain = open(&ctx, keys.private(), &env, b"aad").unwrap();
 assert_eq!(plain, b"payload");
 ```
 
+`open` returns a plain `Vec<u8>`; use `open_owned` (or `open_psk_owned`, the
+hybrid variants) when the plaintext should be zeroized automatically on drop.
+
 keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`
 (64 recommended for suite 1, 32 for suite 2), or rebuilt from a seed with
 `KeyPair::from_seed`. private seeds are zeroized on drop.
@@ -115,6 +118,23 @@ with `--features sig`, ml-dsa-65 (fips 204) is available through `sig::KeyPair`
 and its `sign`/`sign_with_context` methods, plus the free functions `verify` and
 `verify_with_context`. it is off by default.
 
+## text keys
+
+with `--features text`, keys can be written as text: `PublicKey::to_text` /
+`from_text` and `PrivateKey::to_text` / `from_text`, plus `*_into` buffer
+variants. public keys are lowercase `wcp1...`, secret keys uppercase
+`WCP-SECRET-KEY-1...`; the payload carries a format version, the suite and the
+raw key or seed. raw bytes stay canonical. post-quantum keys are long, so the
+bech32 error detection is weaker than its usual 90-character guarantee: treat
+the checksum as a typo detector, not as authentication.
+
+## armor
+
+with `--features armor`, `armor_into` / `dearmor_into` wrap an envelope in a
+pem-like block (`-----BEGIN WCP ENCRYPTED FILE-----`), and `to_armor` /
+`from_armor` are the allocating helpers. armor is explicit: the library never
+auto-detects it, so dearmor before parsing.
+
 ## no alloc
 
 with `--no-default-features`, use `seal_inout_with_rng` and `open_inout`. the caller
@@ -138,6 +158,8 @@ see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
   APIs; enables `hybrid-inout`.
 - `hybrid-inout`: the X-Wing suite's inout, export and key APIs without
   `alloc`.
+- `text`: bech32 text encoding for keys (`wcp1...`, `WCP-SECRET-KEY-1...`).
+- `armor`: pem-like armor for envelopes, with no-alloc buffer variants.
 
 no feature adds classical asymmetric crypto to the default path. hpke's
 mlkem feature still pulls x-wing (and therefore x25519-dalek) in transitively

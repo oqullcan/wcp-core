@@ -2,6 +2,13 @@
 
 ## unreleased
 
+- add the `text` feature: bech32 key encoding (`wcp1...`,
+  `WCP-SECRET-KEY-1...`) with buffer variants.
+- add the `armor` feature: pem-like envelope armor with no-alloc buffer
+  variants.
+- add `open_owned` and the psk/hybrid variants, returning
+  `Zeroizing<Vec<u8>>`; re-export `Zeroizing`.
+- enable `zeroize/alloc` explicitly from the `alloc` feature.
 - harden the safe file io example and run it on every os.
 - document host duties per platform, the extension scope and strict parsing.
 - add a psk vector and seed the fuzz corpora from the committed vectors.

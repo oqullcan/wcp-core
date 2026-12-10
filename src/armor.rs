@@ -1,0 +1,393 @@
+//! optional pem-like armor for envelopes.
+//!
+//! armor wraps an envelope in a text block:
+//!
+//! ```text
+//! -----BEGIN WCP ENCRYPTED FILE-----
+//! <base64, 64 columns per line>
+//! -----END WCP ENCRYPTED FILE-----
+//! ```
+//!
+//! encoding is standard base64 (rfc 4648, with padding), lf line endings and
+//! a final newline after the end marker.
+//!
+//! decoding is strict. crlf is normalized, the markers must be exact, a line
+//! is at most 64 columns, a short line must be the last data line, padding and
+//! trailing bits must be canonical, and only base64 alphabet characters are
+//! accepted (no embedded whitespace). the newline after the end marker is
+//! optional; any other data after it is rejected.
+
+use crate::Error;
+
+const BEGIN: &[u8] = b"-----BEGIN WCP ENCRYPTED FILE-----";
+const END: &[u8] = b"-----END WCP ENCRYPTED FILE-----";
+const LINE: usize = 64;
+const PAD: u8 = b'=';
+const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// armor an envelope into `out`.
+///
+/// returns the number of bytes written. `out` must hold the whole block, see
+/// [`to_armor`] for the exact format. returns [`Error::BadLength`] if `out` is
+/// too small.
+///
+/// # Examples
+///
+/// ```
+/// let mut out = [0u8; 128];
+/// let n = wcp_core::armor::armor_into(b"hello", &mut out).unwrap();
+/// assert!(out[..n].starts_with(b"-----BEGIN WCP ENCRYPTED FILE-----\n"));
+/// assert!(out[..n].ends_with(b"-----END WCP ENCRYPTED FILE-----\n"));
+/// ```
+pub fn armor_into(envelope: &[u8], out: &mut [u8]) -> Result<usize, Error> {
+    let need = encoded_len(envelope.len()).ok_or(Error::BadLength)?;
+    if out.len() < need {
+        return Err(Error::BadLength);
+    }
+
+    let mut w = Writer { out, pos: 0 };
+    w.put(BEGIN)?;
+    w.byte(b'\n')?;
+
+    let mut col = 0;
+    for chunk in envelope.chunks(3) {
+        for c in encode_quad(chunk) {
+            if col == LINE {
+                w.byte(b'\n')?;
+                col = 0;
+            }
+            w.byte(c)?;
+            col += 1;
+        }
+    }
+    if col > 0 {
+        w.byte(b'\n')?;
+    }
+
+    w.put(END)?;
+    w.byte(b'\n')?;
+    Ok(w.pos)
+}
+
+/// parse an armored envelope from `text` into `out`.
+///
+/// returns the number of bytes written. decoding never writes past `out`:
+/// returns [`Error::BadLength`] if the decoded envelope does not fit.
+/// returns [`Error::BadKey`] for malformed armor.
+///
+/// # Examples
+///
+/// ```
+/// let text = b"-----BEGIN WCP ENCRYPTED FILE-----\n\
+///              aGVsbG8=\n\
+///              -----END WCP ENCRYPTED FILE-----\n";
+/// let mut out = [0u8; 8];
+/// let n = wcp_core::armor::dearmor_into(text, &mut out).unwrap();
+/// assert_eq!(&out[..n], b"hello");
+/// ```
+pub fn dearmor_into(text: &[u8], out: &mut [u8]) -> Result<usize, Error> {
+    let mut rest = text;
+    let first = next_line(&mut rest).ok_or(Error::BadKey)?;
+    if first != BEGIN {
+        return Err(Error::BadKey);
+    }
+
+    let mut dec = Decoder::new(out);
+    let mut ended = false;
+    while let Some(line) = next_line(&mut rest) {
+        if line == END {
+            ended = true;
+            break;
+        }
+        if line.is_empty() || line.len() > LINE {
+            return Err(Error::BadKey);
+        }
+        // a short line can only be the last data line
+        if line.len() < LINE {
+            let mut peek = rest;
+            if next_line(&mut peek) != Some(END) {
+                return Err(Error::BadKey);
+            }
+        }
+        for &c in line {
+            dec.push(c)?;
+        }
+    }
+
+    if !ended || !rest.is_empty() {
+        return Err(Error::BadKey);
+    }
+    dec.finish()
+}
+
+/// armor an envelope into a new string.
+///
+/// # Examples
+///
+/// ```
+/// let text = wcp_core::armor::to_armor(b"hello").unwrap();
+/// assert_eq!(wcp_core::armor::from_armor(&text).unwrap(), b"hello");
+/// ```
+#[cfg(feature = "alloc")]
+pub fn to_armor(envelope: &[u8]) -> Result<alloc::string::String, Error> {
+    use alloc::{string::String, vec};
+
+    let need = encoded_len(envelope.len()).ok_or(Error::BadLength)?;
+    let mut buf = vec![0u8; need];
+    let n = armor_into(envelope, &mut buf)?;
+    buf.truncate(n);
+    String::from_utf8(buf).map_err(|_| Error::BadKey)
+}
+
+/// parse an armored envelope into a new vector.
+///
+/// the allocation is bounded by the input text length.
+#[cfg(feature = "alloc")]
+pub fn from_armor(text: &str) -> Result<alloc::vec::Vec<u8>, Error> {
+    use alloc::vec;
+
+    let cap = text.len() / 4 * 3 + 3;
+    let mut out = vec![0u8; cap];
+    let n = dearmor_into(text.as_bytes(), &mut out)?;
+    out.truncate(n);
+    Ok(out)
+}
+
+// total armored length for `n` envelope bytes, none on overflow
+fn encoded_len(n: usize) -> Option<usize> {
+    let b64 = (n / 3)
+        .checked_mul(4)?
+        .checked_add(if n.is_multiple_of(3) { 0 } else { 4 })?;
+    let lines = b64.div_ceil(LINE);
+    BEGIN
+        .len()
+        .checked_add(1)?
+        .checked_add(b64)?
+        .checked_add(lines)?
+        .checked_add(END.len())?
+        .checked_add(1)
+}
+
+// base64 of one 1..=3 byte chunk, padded
+fn encode_quad(chunk: &[u8]) -> [u8; 4] {
+    debug_assert!(!chunk.is_empty() && chunk.len() <= 3);
+    let b0 = chunk[0] as u32;
+    let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+    let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+    let n = (b0 << 16) | (b1 << 8) | b2;
+    let mut q = [
+        ALPHABET[((n >> 18) & 63) as usize],
+        ALPHABET[((n >> 12) & 63) as usize],
+        ALPHABET[((n >> 6) & 63) as usize],
+        ALPHABET[(n & 63) as usize],
+    ];
+    match chunk.len() {
+        1 => {
+            q[2] = PAD;
+            q[3] = PAD;
+        }
+        2 => q[3] = PAD,
+        _ => {}
+    }
+    q
+}
+
+// next line, crlf normalized, none when the input is exhausted
+fn next_line<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let all = *rest;
+    if all.is_empty() {
+        return None;
+    }
+    match all.iter().position(|&b| b == b'\n') {
+        Some(i) => {
+            let mut line = &all[..i];
+            *rest = &all[i + 1..];
+            if line.last() == Some(&b'\r') {
+                line = &line[..line.len() - 1];
+            }
+            Some(line)
+        }
+        None => {
+            *rest = &[];
+            Some(all)
+        }
+    }
+}
+
+fn val(c: u8) -> Option<u8> {
+    match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    }
+}
+
+struct Writer<'a> {
+    out: &'a mut [u8],
+    pos: usize,
+}
+
+impl Writer<'_> {
+    fn put(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        let end = self.pos.checked_add(bytes.len()).ok_or(Error::BadLength)?;
+        let dst = self.out.get_mut(self.pos..end).ok_or(Error::BadLength)?;
+        dst.copy_from_slice(bytes);
+        self.pos = end;
+        Ok(())
+    }
+
+    fn byte(&mut self, b: u8) -> Result<(), Error> {
+        let slot = self.out.get_mut(self.pos).ok_or(Error::BadLength)?;
+        *slot = b;
+        self.pos += 1;
+        Ok(())
+    }
+}
+
+struct Decoder<'a> {
+    out: &'a mut [u8],
+    pos: usize,
+    quad: [u8; 4],
+    qlen: usize,
+    done: bool,
+}
+
+impl<'a> Decoder<'a> {
+    fn new(out: &'a mut [u8]) -> Self {
+        Self {
+            out,
+            pos: 0,
+            quad: [0; 4],
+            qlen: 0,
+            done: false,
+        }
+    }
+
+    fn push(&mut self, c: u8) -> Result<(), Error> {
+        if self.done {
+            return Err(Error::BadKey);
+        }
+        self.quad[self.qlen] = c;
+        self.qlen += 1;
+        if self.qlen == 4 {
+            self.flush()?;
+        }
+        Ok(())
+    }
+
+    fn flush(&mut self) -> Result<(), Error> {
+        let q = self.quad;
+        let pad = q.iter().rev().take_while(|&&c| c == PAD).count();
+        if pad > 2 {
+            return Err(Error::BadKey);
+        }
+
+        let mut v = [0u8; 4];
+        for i in 0..4 - pad {
+            v[i] = val(q[i]).ok_or(Error::BadKey)?;
+        }
+        if pad == 1 && v[2] & 0b11 != 0 {
+            return Err(Error::BadKey);
+        }
+        if pad == 2 && v[1] & 0b1111 != 0 {
+            return Err(Error::BadKey);
+        }
+
+        let n = (v[0] as u32) << 18 | (v[1] as u32) << 12 | (v[2] as u32) << 6 | v[3] as u32;
+        let bytes = [
+            ((n >> 16) & 0xff) as u8,
+            ((n >> 8) & 0xff) as u8,
+            (n & 0xff) as u8,
+        ];
+        let count = match pad {
+            0 => 3,
+            1 => 2,
+            _ => 1,
+        };
+        for &b in &bytes[..count] {
+            let slot = self.out.get_mut(self.pos).ok_or(Error::BadLength)?;
+            *slot = b;
+            self.pos += 1;
+        }
+
+        if pad > 0 {
+            self.done = true;
+        }
+        self.qlen = 0;
+        Ok(())
+    }
+
+    fn finish(self) -> Result<usize, Error> {
+        if self.qlen != 0 {
+            return Err(Error::BadKey);
+        }
+        Ok(self.pos)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // rfc 4648 section 10 vectors
+    const VECTORS: &[(&[u8], &[u8])] = &[
+        (b"", b""),
+        (b"f", b"Zg=="),
+        (b"fo", b"Zm8="),
+        (b"foo", b"Zm9v"),
+        (b"foob", b"Zm9vYg=="),
+        (b"fooba", b"Zm9vYmE="),
+        (b"foobar", b"Zm9vYmFy"),
+    ];
+
+    #[test]
+    fn base64_encode_vectors() {
+        for &(input, expected) in VECTORS {
+            let mut got = [0u8; 8];
+            let mut n = 0;
+            for chunk in input.chunks(3) {
+                got[n..n + 4].copy_from_slice(&encode_quad(chunk));
+                n += 4;
+            }
+            assert_eq!(&got[..n], expected, "encode {input:?}");
+        }
+    }
+
+    #[test]
+    fn base64_decode_vectors() {
+        for &(expected, input) in VECTORS {
+            let mut out = [0u8; 8];
+            let mut d = Decoder::new(&mut out);
+            for &c in input {
+                d.push(c).unwrap();
+            }
+            let n = d.finish().unwrap();
+            assert_eq!(&out[..n], expected, "decode {input:?}");
+        }
+    }
+
+    #[test]
+    fn base64_rejects_non_canonical() {
+        let bad: &[&[u8]] = &[
+            b"A===", b"AA=A", b"A=AA", b"AB==", b"AAB=", b"AAAA=", b"AA", b"AAA", b"!!!!",
+        ];
+        for &input in bad {
+            let mut out = [0u8; 8];
+            let mut d = Decoder::new(&mut out);
+            let mut err = None;
+            for &c in input {
+                if let Err(e) = d.push(c) {
+                    err = Some(e);
+                    break;
+                }
+            }
+            if err.is_none() {
+                err = d.finish().err();
+            }
+            assert_eq!(err, Some(Error::BadKey), "{input:?}");
+        }
+    }
+}

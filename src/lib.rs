@@ -23,6 +23,10 @@ extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
 
+/// optional pem-like armor for envelopes.
+#[cfg(feature = "armor")]
+#[cfg_attr(docsrs, doc(cfg(feature = "armor")))]
+pub mod armor;
 /// envelope format and operations.
 pub mod env;
 /// error type.
@@ -37,6 +41,10 @@ pub mod key;
 #[cfg(feature = "sig")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sig")))]
 pub mod sig;
+/// optional bech32 text encoding for keys.
+#[cfg(feature = "text")]
+#[cfg_attr(docsrs, doc(cfg(feature = "text")))]
+pub mod text;
 
 pub use env::{
     Envelope, Metadata, export, info_into, open_inout, open_inout_slice, seal_inout_slice,
@@ -44,13 +52,21 @@ pub use env::{
 };
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
-pub use env::{Psk, export_psk, info, open, open_psk, seal_psk_with_rng, seal_with_rng};
+pub use env::{
+    Psk, export_psk, info, open, open_owned, open_psk, open_psk_owned, seal_psk_with_rng,
+    seal_with_rng,
+};
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub use env::{seal, seal_psk};
 pub use err::Error;
 pub use hpke::rand_core;
 pub use key::{KeyPair, PrivateKey, PublicKey};
+
+/// plaintext buffer that wipes itself on drop.
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub use zeroize::Zeroizing;
 
 /// wire version.
 pub const VERSION: u8 = 1;

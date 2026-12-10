@@ -3,6 +3,9 @@
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
 use zeroize::Zeroize;
 
+#[cfg(feature = "alloc")]
+use zeroize::Zeroizing;
+
 #[cfg(feature = "std")]
 use crate::env::seal_base_sys;
 #[cfg(feature = "std")]
@@ -266,6 +269,9 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 }
 
 /// open an envelope.
+///
+/// the returned plaintext is not wiped on drop. use [`open_owned`] when you
+/// want it zeroized automatically.
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
@@ -285,6 +291,36 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
     open_base::<Kem>(Suite::XWing, info, &sk.hpke()?, &env, aad)
+}
+
+/// open an envelope into a plaintext buffer that wipes itself on drop.
+///
+/// wraps [`open`]; the plaintext is zeroized when the returned value is
+/// dropped.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{hybrid::{KeyPair, open_owned, seal}, info};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"hybrid").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// let value = open_owned(&ctx, keys.private(), &env, b"").unwrap();
+/// assert_eq!(&*value, b"payload");
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn open_owned(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    aad: &[u8],
+) -> Result<Zeroizing<Vec<u8>>, Error> {
+    open(info, sk, bytes, aad).map(Zeroizing::new)
 }
 
 /// export a secret from an envelope.
@@ -383,6 +419,9 @@ pub fn seal_psk(
 }
 
 /// open a psk envelope.
+///
+/// the returned plaintext is not wiped on drop. use [`open_psk_owned`] when
+/// you want it zeroized automatically.
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 ///
@@ -409,6 +448,38 @@ pub fn open_psk(
 ) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
     open_psk_base::<Kem>(Suite::XWing, info, &sk.hpke()?, psk, &env, aad)
+}
+
+/// open a psk envelope into a plaintext buffer that wipes itself on drop.
+///
+/// wraps [`open_psk`]; the plaintext is zeroized when the returned value is
+/// dropped.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Psk, hybrid::{KeyPair, open_psk_owned, seal_psk}, info};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"hybrid-psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// let value = open_psk_owned(&ctx, keys.private(), &psk, &env, b"").unwrap();
+/// assert_eq!(&*value, b"payload");
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn open_psk_owned(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    aad: &[u8],
+) -> Result<Zeroizing<Vec<u8>>, Error> {
+    open_psk(info, sk, psk, bytes, aad).map(Zeroizing::new)
 }
 
 /// export a secret from a psk envelope.

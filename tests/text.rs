@@ -1,0 +1,177 @@
+#![cfg(feature = "text")]
+
+use wcp_core::{Error, KeyPair, PRIVATE_SEED_LEN, PUBLIC_LEN, PrivateKey, PublicKey};
+
+fn keys() -> KeyPair {
+    KeyPair::from_ikm(&[0x42; 32]).unwrap()
+}
+
+#[test]
+fn public_roundtrip() {
+    let keys = keys();
+    let text = keys.public().to_text();
+    assert!(text.starts_with("wcp1"), "public prefix is lowercase wcp");
+    assert_eq!(&PublicKey::from_text(&text).unwrap(), keys.public());
+
+    let mut buf = [0u8; 4096];
+    let n = keys.public().to_text_into(&mut buf).unwrap();
+    assert_eq!(&buf[..n], text.as_bytes());
+
+    let mut raw = [0u8; PUBLIC_LEN];
+    let n = PublicKey::from_text_into(&text, &mut raw).unwrap();
+    assert_eq!(n, PUBLIC_LEN);
+    assert_eq!(&raw, keys.public().as_bytes());
+
+    let mut small = [0u8; 8];
+    assert_eq!(
+        PublicKey::from_text_into(&text, &mut small),
+        Err(Error::BadLength)
+    );
+    let mut small = [0u8; 8];
+    assert_eq!(
+        keys.public().to_text_into(&mut small),
+        Err(Error::BadLength)
+    );
+}
+
+#[test]
+fn private_roundtrip() {
+    let keys = keys();
+    let text = keys.private().to_text();
+    assert!(
+        text.starts_with("WCP-SECRET-KEY-1"),
+        "secret prefix is uppercase"
+    );
+    assert_eq!(
+        PrivateKey::from_text(&text).unwrap().as_seed(),
+        keys.private().as_seed()
+    );
+
+    let mut raw = [0u8; PRIVATE_SEED_LEN];
+    let n = PrivateKey::from_text_into(&text, &mut raw).unwrap();
+    assert_eq!(n, PRIVATE_SEED_LEN);
+    assert_eq!(&raw, keys.private().as_seed());
+    raw.fill(0);
+}
+
+#[test]
+fn wrong_prefix() {
+    let text = keys().public().to_text();
+    let bad = format!("wcz{}", &text[3..]);
+    assert_eq!(PublicKey::from_text(&bad), Err(Error::BadKey));
+
+    let text = keys().private().to_text();
+    let bad = format!("wcp{}", &text[text.find('1').unwrap()..]);
+    assert_eq!(PrivateKey::from_text(&bad).err(), Some(Error::BadKey));
+}
+
+#[test]
+fn bad_checksum() {
+    let text = keys().public().to_text();
+    let mut bytes = text.into_bytes();
+    let last = bytes.len() - 1;
+    bytes[last] = if bytes[last] == b'q' { b'p' } else { b'q' };
+    let bad = String::from_utf8(bytes).unwrap();
+    assert_eq!(PublicKey::from_text(&bad), Err(Error::BadKey));
+}
+
+#[test]
+fn mixed_case() {
+    let text = keys().public().to_text();
+    let mixed = format!("{}{}", text[..1].to_ascii_uppercase(), &text[1..]);
+    assert_eq!(PublicKey::from_text(&mixed), Err(Error::BadKey));
+
+    let text = keys().private().to_text();
+    let mixed = format!("{}{}", text[..1].to_ascii_lowercase(), &text[1..]);
+    assert_eq!(PrivateKey::from_text(&mixed).err(), Some(Error::BadKey));
+}
+
+#[test]
+fn truncation_and_trailing_junk() {
+    let text = keys().public().to_text();
+    assert_eq!(
+        PublicKey::from_text(&text[..text.len() - 1]),
+        Err(Error::BadKey)
+    );
+    assert_eq!(
+        PublicKey::from_text(&format!("{text}q")),
+        Err(Error::BadKey)
+    );
+    // cut inside the payload but keep a plausible suffix.
+    let short = format!("{}{}", &text[..20], &text[30..]);
+    assert!(PublicKey::from_text(&short).is_err());
+}
+
+#[cfg(feature = "hybrid-inout")]
+mod suite2 {
+    use super::*;
+    use wcp_core::hybrid;
+
+    fn keys() -> hybrid::KeyPair {
+        hybrid::KeyPair::from_ikm(&[0x24; 32]).unwrap()
+    }
+
+    #[test]
+    fn public_roundtrip() {
+        let keys = keys();
+        let text = keys.public().to_text();
+        assert!(text.starts_with("wcp1"));
+        assert_eq!(&hybrid::PublicKey::from_text(&text).unwrap(), keys.public());
+
+        let mut raw = [0u8; hybrid::PUBLIC_LEN];
+        let n = hybrid::PublicKey::from_text_into(&text, &mut raw).unwrap();
+        assert_eq!(n, hybrid::PUBLIC_LEN);
+        assert_eq!(&raw, keys.public().as_bytes());
+    }
+
+    #[test]
+    fn private_roundtrip() {
+        let keys = keys();
+        let text = keys.private().to_text();
+        assert!(text.starts_with("WCP-SECRET-KEY-1"));
+        assert_eq!(
+            hybrid::PrivateKey::from_text(&text).unwrap().as_seed(),
+            keys.private().as_seed()
+        );
+        let mut raw = [0u8; hybrid::PRIVATE_SEED_LEN];
+        let n = hybrid::PrivateKey::from_text_into(&text, &mut raw).unwrap();
+        assert_eq!(n, hybrid::PRIVATE_SEED_LEN);
+        raw.fill(0);
+    }
+
+    #[test]
+    fn cross_suite_rejected() {
+        let base = keys_1();
+        let hybrid = keys();
+
+        // suite-1 text is not a suite-2 key.
+        assert_eq!(
+            hybrid::PublicKey::from_text(&base.public().to_text()),
+            Err(Error::BadLength)
+        );
+        assert_eq!(
+            hybrid::PrivateKey::from_text(&base.private().to_text()).err(),
+            Some(Error::BadLength)
+        );
+
+        // suite-2 text is not a suite-1 key.
+        assert_eq!(
+            PublicKey::from_text(&hybrid.public().to_text()),
+            Err(Error::BadLength)
+        );
+        assert_eq!(
+            PrivateKey::from_text(&hybrid.private().to_text()).err(),
+            Some(Error::BadLength)
+        );
+
+        // a suite-2 public text is still not a secret key.
+        assert_eq!(
+            hybrid::PrivateKey::from_text(&hybrid.public().to_text()).err(),
+            Some(Error::BadKey)
+        );
+    }
+
+    fn keys_1() -> KeyPair {
+        KeyPair::from_ikm(&[0x42; 32]).unwrap()
+    }
+}
