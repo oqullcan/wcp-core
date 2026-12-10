@@ -86,6 +86,14 @@ keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`
 `seal_psk` and `open_psk` add a pre-shared key on top of the pq kem. the mode
 is not encoded in the envelope, so bind it in `info` when mixing modes.
 
+convention: use a fixed `info` prefix such as `wcp-psk-v1:<context>`, or
+include a suite tag, so the psk-vs-base choice and the suite are always bound.
+this is the library-scale analogue of age's labels: domain separation is the
+caller's job, and a fixed prefix makes it hard to forget.
+
+`Psk`'s `Debug` redacts the key but prints the id. treat the id as non-secret
+and do not rely on `Debug` to hide the whole value.
+
 ## hybrid suite
 
 with `--features hybrid`, suite `0x02` is available under `hybrid`: x-wing
@@ -152,6 +160,21 @@ do not use it for:
 - interoperability, because the wire format depends on drafts
 - regulated production until an external review exists
 
+## migrating from age/rage
+
+rough mapping:
+
+| age/rage | wcp-core |
+| --- | --- |
+| `Recipient` | `PublicKey` |
+| `Identity` | `PrivateKey` |
+| plugin passphrase or second factor | `Psk` |
+
+a plugin's passphrase or second factor becomes the `Psk` key, with the plugin
+name or slot as its id. there is no trial decryption: age/rage headers can list
+many recipients, but this envelope carries no recipient identifier, so the
+caller must already know which key to open with.
+
 ## limitations
 
 - no independent security audit has been done. trust rests on 0.x
@@ -188,10 +211,23 @@ post-quantum confidentiality and integrity only. no anonymity claim. see the
 
 the library only sees byte slices. the embedding application owns:
 
-- file paths, aliasing, symlink and hard-link checks, and overwrite policy.
-- file permissions and umask.
-- terminal detection, binary-output refusal and secret prompting.
-- stdin single-use and input size caps.
+- file identity and aliasing: symlink and hard-link checks, and overwrite
+  policy. compare platform identity (inode and device on unix, volume and
+  file id on windows), never paths, to decide whether two paths are the same
+  file.
+- permissions: unix mode bits and umask. on windows `0600` is advisory; set
+  acls instead.
+- durable writes: write a temporary file, fsync it, atomically replace the
+  target, then fsync the directory. a rename is atomic but not durable by
+  itself.
+- partial output: on error remove the temporary file, never leave a truncated
+  secret, and decide up front whether an existing target is overwritten.
+- terminal detection and output policy: `isatty` on unix; `CONIN$`/`CONOUT$`
+  and vt mode on windows. refuse to write binary ciphertext or key material
+  to a terminal.
+- stdin: read once, cap the size, and reject trailing data.
+- text input: strip crlf, and beware powershell mangling headers (bom,
+  re-encoding, `>` redirection writing utf-16).
 - passphrase-to-psk derivation (a memory-hard kdf) and its work-factor cap.
 - zeroizing caller-held plaintext and seed buffers.
 

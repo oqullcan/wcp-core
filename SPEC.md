@@ -32,6 +32,13 @@ every user of the same build, because cargo features are additive and can be
 enabled transitively. `open` still decides which suites it will actually
 process.
 
+strictness is deliberate. age-style decoders ignore unknown stanzas, carry an
+`unsupported` marker and grease new syntax, and report plugin errors per
+index. none of that applies here: this is a single-recipient envelope whose
+header is bound into the aead, and unknown versions or suites are rejected
+before any crypto runs. do not reintroduce leniency for forward
+compatibility; add a version or suite instead.
+
 ## suite registry
 
 | id | suite | hpke kem/kdf/aead |
@@ -39,7 +46,7 @@ process.
 | `0x00` | invalid | - |
 | `0x01` | ml-kem-768 / shake128 / aes-gcm-128 | `0x0041` / `0x0010` / `0x0001` |
 | `0x02` | x-wing / shake128 / aes-gcm-128 (`hybrid`) | `0x647a` / `0x0010` / `0x0001` |
-| `0x80-0xff` | private or experimental | - |
+| `0x80-0xff` | in-tree experimental | - |
 
 - an id is never reused or reassigned.
 - ids are global across versions. a future version does not redefine an
@@ -47,6 +54,11 @@ process.
 - experimental suites stay behind a feature until promoted (see suite
   lifecycle). the wcp suite byte is separate from the hpke ids above and is
   never derived from them.
+
+there is no plugin or third-party suite mechanism. `Suite` is private to the
+crate, and `0x80-0xff` is reserved for in-tree experiments, not for external
+registration. a new suite ships as a crate feature in this repository, with
+vectors, kat and a spec entry, because custom crypto is forbidden.
 
 ## bytes
 

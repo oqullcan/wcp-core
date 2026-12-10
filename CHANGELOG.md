@@ -1,5 +1,11 @@
 # changelog
 
+## unreleased
+
+- harden the safe file io example and run it on every os.
+- document host duties per platform, the extension scope and strict parsing.
+- add a psk vector and seed the fuzz corpora from the committed vectors.
+
 ## 0.14.0
 
 - add `Metadata` and `Envelope::metadata()`.

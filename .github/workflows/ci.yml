@@ -139,3 +139,4 @@ jobs:
         with:
           toolchain: stable
       - run: cargo test --workspace --all-features
+      - run: cargo run --example safe_file_io

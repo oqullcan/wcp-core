@@ -1,8 +1,87 @@
 #![cfg(feature = "std")]
 
-use wcp_core::{Error, KeyPair, Psk, info, open, open_psk, seal, seal_psk};
+mod support;
+
+use wcp_core::{Error, KeyPair, Psk, info, open, open_psk, seal, seal_psk, seal_psk_with_rng};
 
 const KEY: [u8; 32] = [9; 32];
+
+// parameters of the committed psk vector in tests/data/psk.txt.
+const VECTOR_IKM: [u8; 32] = [0x33; 32];
+const VECTOR_KEY: [u8; 32] = [0x44; 32];
+const VECTOR_ID: &[u8] = b"device-1";
+const VECTOR_RNG: u8 = 0x55;
+
+fn psk_vector() -> String {
+    let keys = KeyPair::from_ikm(&VECTOR_IKM).unwrap();
+    let psk = Psk::new(&VECTOR_KEY, VECTOR_ID).unwrap();
+    let inf = info(b"psk", b"vector").unwrap();
+    let pt = b"hello psk";
+    let aad = b"aad";
+    let mut rng = support::rng::Fixed::new(vec![VECTOR_RNG; 32]);
+    let enc = seal_psk_with_rng(&inf, keys.public(), &psk, pt, aad, &mut rng).unwrap();
+
+    format!(
+        "# local psk envelope vector, suite 0x01\n\
+         # generated with fixed ikm 0x33, psk key 0x44 x32, psk id \"device-1\", fixed rng 0x55\n\
+         # info=info(b\"psk\", b\"vector\"), pt=b\"hello psk\", aad=b\"aad\"\n\
+         sk={}\n\
+         pk={}\n\
+         psk={}\n\
+         psk_id={}\n\
+         info={}\n\
+         aad={}\n\
+         pt={}\n\
+         enc={}\n",
+        hex::encode(keys.private().as_seed()),
+        hex::encode(keys.public().as_bytes()),
+        hex::encode(VECTOR_KEY),
+        hex::encode(VECTOR_ID),
+        hex::encode(&inf),
+        hex::encode(aad),
+        hex::encode(pt),
+        hex::encode(&enc),
+    )
+}
+
+#[test]
+#[ignore = "rewrites the committed psk vector"]
+fn regenerate_psk_vector() {
+    std::fs::write(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/psk.txt"),
+        psk_vector(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn psk_vector_opens_and_exports() {
+    let data = include_str!("data/psk.txt");
+    let sk = support::field(data, "sk");
+    let pk = support::field(data, "pk");
+    let key = support::field(data, "psk");
+    let id = support::field(data, "psk_id");
+    let inf = support::field(data, "info");
+    let aad = support::field(data, "aad");
+    let pt = support::field(data, "pt");
+    let enc = support::field(data, "enc");
+
+    let keys = KeyPair::from_seed(&sk).unwrap();
+    assert_eq!(keys.public().as_bytes(), pk.as_slice());
+    let psk = Psk::new(&key, &id).unwrap();
+
+    assert_eq!(
+        open_psk(&inf, keys.private(), &psk, &enc, &aad).unwrap(),
+        pt
+    );
+
+    // export is deterministic for the same context and psk.
+    let mut a = [0u8; 32];
+    let mut b = [0u8; 32];
+    wcp_core::export_psk(&inf, keys.private(), &psk, &enc, b"ctx", &mut a).unwrap();
+    wcp_core::export_psk(&inf, keys.private(), &psk, &enc, b"ctx", &mut b).unwrap();
+    assert_eq!(a, b);
+}
 
 #[test]
 fn psk_roundtrip() {

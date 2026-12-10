@@ -55,6 +55,39 @@ fn env_vector_schema() {
     assert_known_lines(data, &["sk", "pk", "info", "pt", "aad", "enc"]);
 }
 
+#[test]
+fn psk_vector_schema() {
+    use wcp_core::{ENC_LEN, Envelope, PRIVATE_SEED_LEN, PUBLIC_LEN, SUITE, TAG_LEN, VERSION};
+
+    let data = include_str!("data/psk.txt");
+    let sk = field(data, "sk");
+    let pk = field(data, "pk");
+    let key = field(data, "psk");
+    let id = field(data, "psk_id");
+    let pt = field(data, "pt");
+    let bytes = field(data, "enc");
+
+    // info and aad are variable-length; decoding them is the check.
+    let _ = field(data, "info");
+    let _ = field(data, "aad");
+
+    assert_eq!(sk.len(), PRIVATE_SEED_LEN);
+    assert_eq!(pk.len(), PUBLIC_LEN);
+    assert_eq!(key.len(), 32);
+    assert!(!id.is_empty());
+
+    let env = Envelope::parse(&bytes).unwrap();
+    assert_eq!(env.version(), VERSION);
+    assert_eq!(env.suite(), SUITE);
+    assert_eq!(env.enc().len(), ENC_LEN);
+    assert_eq!(env.ct().len(), pt.len() + TAG_LEN);
+
+    assert_known_lines(
+        data,
+        &["sk", "pk", "psk", "psk_id", "info", "aad", "pt", "enc"],
+    );
+}
+
 #[cfg(feature = "hybrid")]
 #[test]
 fn hybrid_vector_schema() {
