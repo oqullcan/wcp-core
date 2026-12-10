@@ -138,7 +138,8 @@ with `--features armor`, `armor_into` / `dearmor_into` wrap an envelope in a
 pem-like block (`-----BEGIN WCP ENCRYPTED FILE-----`), and `to_armor` /
 `from_armor` are the allocating helpers. armor is explicit: the library never
 auto-detects it, so dearmor before parsing. armor covers envelopes only, not
-key storage.
+key storage. `dearmor_into` writes as it decodes, so on error `out` may hold a
+partial plaintext prefix; do not read it.
 
 ## no alloc
 
@@ -264,7 +265,12 @@ the library only sees byte slices. the embedding application owns:
 - stdin: read once, cap the size, and reject trailing data.
 - text input: strip crlf, and beware powershell mangling headers (bom,
   re-encoding, `>` redirection writing utf-16).
-- passphrase-to-psk derivation (a memory-hard kdf) and its work-factor cap.
+- passphrase entry and derivation: read from `/dev/tty` (unix) or
+  `CONIN$`/`CONOUT$` (windows), never stdin when it carries ciphertext; disable
+  echo; cap length; strip trailing crlf; empty input means cancel; sanitize
+  prompt text. prompt once, lazily, only after the envelope parses and the
+  suite is enabled; cap retries and the kdf work factor (a memory-hard kdf). a
+  wrong passphrase is indistinguishable from a wrong key.
 - zeroizing caller-held plaintext and seed buffers.
 
 ## license

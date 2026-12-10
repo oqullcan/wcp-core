@@ -9,6 +9,10 @@
 - add `open_owned` and the psk/hybrid variants, returning
   `Zeroizing<Vec<u8>>`; re-export `Zeroizing`.
 - enable `zeroize/alloc` explicitly from the `alloc` feature.
+- add edge-case tests for armor, text, parse boundaries and inout buffers.
+- add generative parse properties and tighten the fuzz invariants.
+- document the inout buffer contracts and add a passphrase example.
+- add a label registry to the spec.
 - add `export_authenticated` and `export_psk_authenticated` (base and
   hybrid), which verify the envelope before exporting.
 - restructure the spec: conventions and grammar, document status, version

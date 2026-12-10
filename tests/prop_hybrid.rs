@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use wcp_core::{
-    Envelope, Error, TAG_LEN, VERSION, hybrid,
+    Envelope, Error, HEADER_LEN, TAG_LEN, VERSION, hybrid,
     hybrid::{ENC_LEN, KeyPair, open, seal},
     info,
 };
@@ -21,6 +21,29 @@ proptest! {
                 other => prop_assert!(false, "unexpected suite {}", other),
             }
             prop_assert!(env.ct().len() >= TAG_LEN);
+        }
+    }
+
+    #[test]
+    fn parse_accepts_exactly_the_grammar(
+        suffix in prop::collection::vec(any::<u8>(), 0..4096),
+    ) {
+        let mut data = vec![VERSION, hybrid::SUITE];
+        data.extend_from_slice(&suffix);
+
+        match Envelope::parse(&data) {
+            Ok(env) => {
+                prop_assert!(data.len() >= HEADER_LEN + ENC_LEN + TAG_LEN);
+                prop_assert_eq!(env.version(), VERSION);
+                prop_assert_eq!(env.suite(), hybrid::SUITE);
+                // enc is exactly ENC_LEN, ct is everything after it
+                prop_assert_eq!(env.enc(), &suffix[..ENC_LEN]);
+                prop_assert_eq!(env.ct(), &suffix[ENC_LEN..]);
+            }
+            Err(e) => {
+                prop_assert_eq!(e, Error::BadLength);
+                prop_assert!(data.len() < HEADER_LEN + ENC_LEN + TAG_LEN);
+            }
         }
     }
 

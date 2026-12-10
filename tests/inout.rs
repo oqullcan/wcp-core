@@ -170,6 +170,82 @@ fn tampered_tag() {
 }
 
 #[test]
+fn alloc_and_inout_agree() {
+    let kp = KeyPair::from_ikm(&[0x99; 32]).unwrap();
+    let mut info_buf = [0u8; 64];
+    let ilen = info_into(&mut info_buf, b"app", b"cross").unwrap();
+    let inf = &info_buf[..ilen];
+    let pt = b"same plaintext";
+    let aad = b"aad";
+
+    // identical fixed rng state on both seal paths.
+    let mut a = Fixed::new(vec![0x5a; 32]);
+    let mut b = Fixed::new(vec![0x5a; 32]);
+    let alloc_env = seal_with_rng(inf, kp.public(), pt, aad, &mut a).unwrap();
+
+    let mut aad_buf = [0u8; HEADER_LEN + 3];
+    let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN];
+    let n = seal_inout_with_rng(
+        inf,
+        kp.public(),
+        pt,
+        aad,
+        &mut aad_buf,
+        &mut env_buf,
+        &mut b,
+    )
+    .unwrap();
+    assert_eq!(&env_buf[..n], &alloc_env[..]);
+
+    // both open paths agree on the plaintext.
+    let mut out = vec![0u8; pt.len()];
+    let mut aad_buf = [0u8; HEADER_LEN + 3];
+    let m = open_inout(inf, kp.private(), &alloc_env, aad, &mut aad_buf, &mut out).unwrap();
+    assert_eq!(m, pt.len());
+    assert_eq!(&out[..m], pt);
+    assert_eq!(open(inf, kp.private(), &alloc_env, aad).unwrap(), pt);
+}
+
+#[test]
+fn aad_buffer_must_be_exact() {
+    let kp = KeyPair::from_ikm(&[0xab; 32]).unwrap();
+    let mut info_buf = [0u8; 64];
+    let ilen = info_into(&mut info_buf, b"app", b"aad").unwrap();
+    let inf = &info_buf[..ilen];
+    let pt = b"payload";
+    let aad = b"ctx";
+    let exact = HEADER_LEN + aad.len();
+
+    let mut env = vec![0u8; HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN];
+    let mut good = [0u8; 5];
+    let mut rng = Fixed::new(vec![0xcd; 32]);
+    seal_inout_with_rng(inf, kp.public(), pt, aad, &mut good, &mut env, &mut rng).unwrap();
+
+    // seal: one short and one long aad buffer both fail (out is exact).
+    for len in [exact - 1, exact + 1] {
+        let mut aad_buf = vec![0u8; len];
+        let mut out = vec![0u8; env.len()];
+        let mut rng = Fixed::new(vec![0xcd; 32]);
+        assert_eq!(
+            seal_inout_with_rng(inf, kp.public(), pt, aad, &mut aad_buf, &mut out, &mut rng),
+            Err(Error::BadLength),
+            "seal aad_buf len {len}"
+        );
+    }
+
+    // open: same, with an exact output buffer so the aad check is reached.
+    for len in [exact - 1, exact + 1] {
+        let mut aad_buf = vec![0u8; len];
+        let mut out = vec![0u8; pt.len()];
+        assert_eq!(
+            open_inout(inf, kp.private(), &env, aad, &mut aad_buf, &mut out),
+            Err(Error::BadLength),
+            "open aad_buf len {len}"
+        );
+    }
+}
+
+#[test]
 fn boundary_lengths() {
     let kp = KeyPair::from_ikm(&[0x33; 32]).unwrap();
     let mut info_buf = [0u8; 64];

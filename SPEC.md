@@ -122,6 +122,26 @@ version registry:
 - `0x02-0xff`: unassigned. a new version uses a new id and its own registry
   entry, and does not redefine an existing suite id.
 
+## label registry
+
+- wcp-core owns no label strings by default. `info` is caller-chosen:
+  `len(prefix as u16 big endian) | prefix | context`, injective because the
+  prefix length is explicit. `aad` is `version | suite | caller_aad`. the
+  library's own namespaces are the bech32 hrps `wcp` / `wcp-secret-key-`, the
+  armor markers, and the envelope version and suite bytes.
+- applications SHOULD register their `info` prefixes, in the spirit of age's
+  `age-encryption.org/...` namespaces: `wcp/v1/seal`, `wcp/v1/psk`,
+  `wcp/v1/export`, `wcp/v1/hybrid/seal`. a new use gets a new prefix, and a
+  prefix is never reused. `info_into` is the canonical builder.
+- `info` must also encode the suite and the mode when an application uses
+  default and hybrid, or base and psk, with the same keys. the envelope does
+  not carry the mode, and the text hrps are suite-agnostic. `export` ignores
+  `aad`, so its exporter context must be mode- and suite-qualified too.
+- the envelope wire `version` and the text `format-version` are separate
+  registries. a change in one never implies a change in the other.
+- `KeyPair::from_ikm` has no domain label: the ikm must be protocol-unique.
+  do not reuse the same ikm in another protocol.
+
 ## bytes
 
 ```text

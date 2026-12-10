@@ -141,6 +141,29 @@ fn trailing_data_is_rejected() {
     assert_eq!(from_armor(&(text.clone() + "junk\n")), Err(Error::BadKey));
     assert_eq!(from_armor(&(text.clone() + "\n")), Err(Error::BadKey));
     assert_eq!(from_armor(&(text.clone() + " ")), Err(Error::BadKey));
+    // a whitespace-only line after END is still trailing data.
+    assert_eq!(from_armor(&(text.clone() + "\n   \n")), Err(Error::BadKey));
+    assert_eq!(from_armor(&(text + "\r\n")), Err(Error::BadKey));
+}
+
+#[test]
+fn leading_whitespace_is_rejected() {
+    let text = to_armor(b"payload").unwrap();
+    // wcp deliberately rejects what age tolerates: pin it.
+    for prefix in ["\n", "\n\n", "   \n", "\r\n", " \r\n"] {
+        assert_eq!(
+            from_armor(&format!("{prefix}{text}")),
+            Err(Error::BadKey),
+            "{prefix:?}"
+        );
+    }
+}
+
+#[test]
+fn whitespace_only_input_is_rejected() {
+    for text in ["\n", "   \n", "\r\n"] {
+        assert_eq!(from_armor(text), Err(Error::BadKey), "{text:?}");
+    }
 }
 
 #[test]

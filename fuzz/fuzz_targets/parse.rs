@@ -1,11 +1,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use wcp_core::{Envelope, info_into};
+use wcp_core::{Envelope, TAG_LEN, VERSION, info_into};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(env) = Envelope::parse(data) {
-        let _ = env.version();
+        assert_eq!(env.version(), VERSION);
+        assert!(env.ct().len() >= TAG_LEN);
         let _ = env.suite();
         let _ = env.enc().len();
         let _ = env.ct().len();

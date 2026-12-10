@@ -592,6 +592,15 @@ pub(crate) fn export_psk_base<K: KemTrait>(
 
 /// seal into a caller-provided buffer, without allocating.
 ///
+/// `aad_buf` must be exactly `HEADER_LEN + aad.len()`. `out` must be at least
+/// `HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN`; the returned length is the
+/// written prefix.
+///
+/// # Errors
+///
+/// on `Err`, `out` is unspecified and must not be read. any plaintext prefix
+/// written so far is zeroized.
+///
 /// # Examples
 ///
 /// ```
@@ -642,8 +651,14 @@ pub fn seal_inout_with_rng(
 
 /// open into a caller-provided buffer, without allocating.
 ///
-/// on error, any plaintext written to `out` is zeroed, but `out` must still
-/// not be used.
+/// `aad_buf` must be exactly `HEADER_LEN + aad.len()`. `out` must be at least
+/// `ct.len() - TAG_LEN`, where `ct` is the envelope ciphertext including the
+/// tag.
+///
+/// # Errors
+///
+/// on `Err`, `out` is unspecified and must not be read. any plaintext prefix
+/// written so far is zeroized.
 ///
 /// # Examples
 ///
@@ -694,8 +709,15 @@ pub fn open_inout(
 
 /// seal into a caller-provided buffer, returning the written prefix.
 ///
-/// wraps [`seal_inout_with_rng`]. the tail of `out` after the returned slice
-/// must not be used.
+/// wraps [`seal_inout_with_rng`]. `aad_buf` must be exactly
+/// `HEADER_LEN + aad.len()`, and `out` must be at least
+/// `HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN`. the tail of `out` after the
+/// returned slice must not be used.
+///
+/// # Errors
+///
+/// on `Err`, `out` is unspecified and must not be read. any plaintext prefix
+/// written so far is zeroized.
 ///
 /// # Examples
 ///
@@ -736,9 +758,15 @@ pub fn seal_inout_slice<'a>(
 
 /// open into a caller-provided buffer, returning the written prefix.
 ///
-/// wraps [`open_inout`]. the tail of `out` after the returned slice must not
-/// be used. on error, `out` is left in an unspecified state and must not be
-/// used.
+/// wraps [`open_inout`]. `aad_buf` must be exactly `HEADER_LEN + aad.len()`,
+/// and `out` must be at least `ct.len() - TAG_LEN`, where `ct` is the envelope
+/// ciphertext including the tag. the tail of `out` after the returned slice
+/// must not be used.
+///
+/// # Errors
+///
+/// on `Err`, `out` is unspecified and must not be read. any plaintext prefix
+/// written so far is zeroized.
 ///
 /// # Examples
 ///
@@ -901,7 +929,11 @@ pub fn open_owned(
 
 /// pre-shared key and its id.
 ///
-/// `Debug` redacts the key but not the id.
+/// borrows the key and id and never wipes them. keep the key in a
+/// [`Zeroizing`] buffer that outlives the psk, build the psk as late as
+/// possible and never retain copies of the key.
+///
+/// `Debug` redacts the key but prints the id.
 ///
 /// # Examples
 ///

@@ -142,6 +142,83 @@ fn tamper_matrix() {
 }
 
 #[test]
+fn parse_boundary_table() {
+    let min = HEADER_LEN + ENC_LEN + TAG_LEN;
+
+    // at the minimum the ciphertext is only the tag; one more byte is a
+    // one-byte ciphertext body before the tag.
+    for (name, len, ct_len) in [("min", min, TAG_LEN), ("min + 1", min + 1, TAG_LEN + 1)] {
+        let bytes = framed(0x01, 0x01, len - HEADER_LEN);
+        let env = Envelope::parse(&bytes).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert_eq!(env.ct().len(), ct_len, "{name}");
+        assert_eq!(env.enc().len(), ENC_LEN, "{name}");
+    }
+
+    let cases: [(&str, Vec<u8>, Error); 5] = [
+        ("header only", framed(0x01, 0x01, 0), Error::BadLength),
+        (
+            "min - 1",
+            framed(0x01, 0x01, min - 1 - HEADER_LEN),
+            Error::BadLength,
+        ),
+        (
+            "bad version wins over bad suite",
+            framed(0x00, 0x00, 64),
+            Error::BadVersion,
+        ),
+        (
+            "bad version wins over good suite",
+            framed(0x00, 0x01, 64),
+            Error::BadVersion,
+        ),
+        (
+            "good version, bad suite",
+            framed(0x01, 0x00, 64),
+            Error::BadSuite,
+        ),
+    ];
+    for (name, bytes, expected) in cases {
+        assert_eq!(Envelope::parse(&bytes).unwrap_err(), expected, "{name}");
+    }
+}
+
+#[test]
+fn open_rejects_shorter_than_header() {
+    let sk = PrivateKey::from_seed(&field(ENV, "sk")).unwrap();
+    let info = field(ENV, "info");
+    for bytes in [&[][..], &[0x01][..], &[0x01, 0x01][..]] {
+        assert_eq!(open(&info, &sk, bytes, b""), Err(Error::BadLength));
+    }
+}
+
+#[test]
+fn open_inout_rejects_short_output() {
+    let sk = PrivateKey::from_seed(&field(ENV, "sk")).unwrap();
+    let info = field(ENV, "info");
+    let aad = field(ENV, "aad");
+    let bytes = valid_envelope();
+    let need = Envelope::parse(&bytes).unwrap().ct().len() - TAG_LEN;
+
+    // one short: rejected before fill_aad or hpke, so the sentinel buffer is
+    // untouched.
+    let mut out = vec![0xa5u8; need - 1];
+    let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+    assert_eq!(
+        open_inout(&info, &sk, &bytes, &aad, &mut aad_buf, &mut out),
+        Err(Error::BadLength)
+    );
+    assert!(out.iter().all(|&b| b == 0xa5), "short output was written");
+
+    // exact size succeeds, so the failure above is the length check.
+    let mut out = vec![0u8; need];
+    let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+    assert_eq!(
+        open_inout(&info, &sk, &bytes, &aad, &mut aad_buf, &mut out),
+        Ok(need)
+    );
+}
+
+#[test]
 fn key_negatives() {
     assert_eq!(PublicKey::from_bytes(&[]), Err(Error::BadLength));
     assert_eq!(

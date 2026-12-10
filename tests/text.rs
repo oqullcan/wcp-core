@@ -102,6 +102,19 @@ fn case_is_lenient_but_never_mixed() {
 }
 
 #[test]
+fn surrounding_whitespace_is_rejected() {
+    let text = keys().public().to_text();
+    for bad in [
+        format!(" {text}"),
+        format!("\n{text}"),
+        format!("{text}\n"),
+        format!("{text}\r\n"),
+    ] {
+        assert_eq!(PublicKey::from_text(&bad), Err(Error::BadKey), "{bad:?}");
+    }
+}
+
+#[test]
 fn truncation_and_trailing_junk() {
     let text = keys().public().to_text();
     assert_eq!(

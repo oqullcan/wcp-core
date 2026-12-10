@@ -6,6 +6,15 @@ use wcp_core::{
     open_psk, seal, seal_psk,
 };
 
+fn suite_enc_len(id: u8) -> Option<usize> {
+    match id {
+        wcp_core::SUITE => Some(ENC_LEN),
+        #[cfg(feature = "hybrid-inout")]
+        wcp_core::hybrid::SUITE => Some(wcp_core::hybrid::ENC_LEN),
+        _ => None,
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(128))]
 
@@ -34,6 +43,60 @@ proptest! {
         if let Ok(env) = Envelope::parse(&data) {
             prop_assert_eq!(env.encode(), data);
         }
+    }
+
+    #[test]
+    fn parse_accepts_exactly_the_grammar(
+        suffix in prop::collection::vec(any::<u8>(), 0..4096),
+    ) {
+        let mut data = vec![VERSION, wcp_core::SUITE];
+        data.extend_from_slice(&suffix);
+
+        match Envelope::parse(&data) {
+            Ok(env) => {
+                prop_assert!(data.len() >= HEADER_LEN + ENC_LEN + TAG_LEN);
+                prop_assert_eq!(env.version(), VERSION);
+                prop_assert_eq!(env.suite(), wcp_core::SUITE);
+                // enc is exactly ENC_LEN, ct is everything after it
+                prop_assert_eq!(env.enc(), &suffix[..ENC_LEN]);
+                prop_assert_eq!(env.ct(), &suffix[ENC_LEN..]);
+            }
+            Err(e) => {
+                prop_assert_eq!(e, Error::BadLength);
+                prop_assert!(data.len() < HEADER_LEN + ENC_LEN + TAG_LEN);
+            }
+        }
+    }
+
+    #[test]
+    fn parse_error_precedence(
+        b0 in any::<u8>(),
+        b1 in any::<u8>(),
+        data in prop::collection::vec(any::<u8>(), 0..4096),
+    ) {
+        // overwrite the header when present so every length, including 0 and
+        // 1, is reachable with an arbitrary version byte
+        let mut data = data;
+        if !data.is_empty() {
+            data[0] = b0;
+        }
+        if data.len() > 1 {
+            data[1] = b1;
+        }
+
+        // pinned order: length, version, suite, length
+        let expected = if data.len() < HEADER_LEN {
+            Err(Error::BadLength)
+        } else if data[0] != VERSION {
+            Err(Error::BadVersion)
+        } else {
+            match suite_enc_len(data[1]) {
+                None => Err(Error::BadSuite),
+                Some(enc) if data.len() < HEADER_LEN + enc + TAG_LEN => Err(Error::BadLength),
+                Some(_) => Ok(()),
+            }
+        };
+        prop_assert_eq!(Envelope::parse(&data).map(|_| ()), expected);
     }
 
     #[test]

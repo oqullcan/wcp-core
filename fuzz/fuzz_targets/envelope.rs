@@ -1,10 +1,51 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use wcp_core::{Envelope, HEADER_LEN, KeyPair, TAG_LEN, open, open_inout};
+use wcp_core::{Envelope, Error, HEADER_LEN, KeyPair, TAG_LEN, open, open_inout};
 
 const IKM: [u8; 64] = [0x51; 64];
 const HYBRID_SEED: [u8; 32] = [0x52; 32];
+
+fn enc_len(suite: u8) -> usize {
+    match suite {
+        wcp_core::SUITE => wcp_core::ENC_LEN,
+        wcp_core::hybrid::SUITE => wcp_core::hybrid::ENC_LEN,
+        other => panic!("unexpected suite {other}"),
+    }
+}
+
+fn check(
+    env: &Envelope<'_>,
+    info: &[u8],
+    aad: &[u8],
+    base_sk: &wcp_core::PrivateKey,
+    hybrid_sk: &wcp_core::hybrid::PrivateKey,
+) {
+    assert_eq!(env.version(), wcp_core::VERSION);
+    assert!(env.ct().len() >= TAG_LEN);
+    assert_eq!(env.enc().len(), enc_len(env.suite()));
+
+    let meta = env.metadata();
+    assert_eq!(meta.enc_len, env.enc().len());
+    assert_eq!(meta.ct_len, env.ct().len());
+    assert_eq!(meta.overhead + meta.payload_len, meta.total);
+
+    // a successful parse must round-trip exactly
+    assert_eq!(Envelope::parse(&env.encode()).unwrap(), *env);
+
+    // a key from the other suite is rejected before any crypto
+    match env.suite() {
+        wcp_core::SUITE => assert_eq!(
+            wcp_core::hybrid::open(info, hybrid_sk, &env.encode(), aad),
+            Err(Error::BadSuite)
+        ),
+        wcp_core::hybrid::SUITE => assert_eq!(
+            open(info, base_sk, &env.encode(), aad),
+            Err(Error::BadSuite)
+        ),
+        _ => unreachable!(),
+    }
+}
 
 fuzz_target!(|data: &[u8]| {
     if data.len() < 3 {
@@ -17,28 +58,17 @@ fuzz_target!(|data: &[u8]| {
     let aad_len = (data[1] as usize % rest.len().max(1)).min(rest.len());
     let (aad, env) = rest.split_at(aad_len);
 
-    // accessors on the raw envelope
-    if let Ok(parsed) = Envelope::parse(env) {
-        let _ = parsed.version();
-        let _ = parsed.suite();
-        let _ = parsed.enc().len();
-        let _ = parsed.ct().len();
-        let _ = parsed.encode();
-
-        let meta = parsed.metadata();
-        assert_eq!(meta.total, env.len());
-        assert_eq!(meta.enc_len, parsed.enc().len());
-        assert_eq!(meta.ct_len, parsed.ct().len());
-        assert_eq!(meta.overhead + meta.payload_len, meta.total);
-
-        // a successful parse must round-trip exactly
-        assert_eq!(parsed.encode(), env);
-        assert_eq!(Envelope::parse(&parsed.encode()).unwrap(), parsed);
-    }
-
     let Ok(kp) = KeyPair::from_ikm(&IKM) else {
         return;
     };
+    let Ok(hsk) = wcp_core::hybrid::PrivateKey::from_seed(&HYBRID_SEED) else {
+        return;
+    };
+
+    if let Ok(parsed) = Envelope::parse(env) {
+        assert_eq!(parsed.metadata().total, env.len());
+        check(&parsed, info, aad, kp.private(), &hsk);
+    }
 
     let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
     let mut out = vec![0u8; 4096];
@@ -55,22 +85,14 @@ fuzz_target!(|data: &[u8]| {
         }
 
         if let Ok(parsed) = Envelope::parse(&forced) {
-            let _ = parsed.suite();
-            let _ = parsed.enc().len();
-            let _ = parsed.ct().len();
-            let _ = parsed.metadata();
-
-            assert_eq!(parsed.encode(), forced);
-            assert_eq!(Envelope::parse(&parsed.encode()).unwrap(), parsed);
+            assert_eq!(parsed.metadata().total, forced.len());
+            check(&parsed, info, aad, kp.private(), &hsk);
         }
 
         let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
         let mut out = vec![0u8; 4096];
         let _ = open_inout(info, kp.private(), &forced, aad, &mut aad_buf, &mut out);
         let _ = open(info, kp.private(), &forced, aad);
-
-        if let Ok(hsk) = wcp_core::hybrid::PrivateKey::from_seed(&HYBRID_SEED) {
-            let _ = wcp_core::hybrid::open(info, &hsk, &forced, aad);
-        }
+        let _ = wcp_core::hybrid::open(info, &hsk, &forced, aad);
     }
 });
