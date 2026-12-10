@@ -25,6 +25,13 @@ suite: under an unknown version return `bad version`, not `bad suite`. within
 version `0x01`, suites are additive: they change algorithms and `enc` length,
 not the layout.
 
+parsing is structural: a suite that is compiled in is parsed even if the
+caller only intends to use another one. enabling a suite feature (for
+example `hybrid-inout`) therefore widens what `Envelope::parse` accepts for
+every user of the same build, because cargo features are additive and can be
+enabled transitively. `open` still decides which suites it will actually
+process.
+
 ## suite registry
 
 | id | suite | hpke kem/kdf/aead |
@@ -118,8 +125,10 @@ encapsulation.
 ## hybrid suite
 
 with the `hybrid` feature, `hybrid::seal`, `hybrid::open` and `hybrid::export`
-use suite `0x02`. the kem is x-wing: x25519 combined with ml-kem-768, using
-the variant that rejects non-contributory x25519 input.
+use suite `0x02`. `hybrid-inout` enables the same suite for the inout, export
+and key apis without `alloc`; `hybrid` implies it. the kem is x-wing: x25519
+combined with ml-kem-768, using the variant that rejects non-contributory
+x25519 input.
 
 this is x-wing as implemented by hpke 0.15.2 (draft-connolly-cfrg-xwing-kem-06,
 kem id `0x647a`), not rfc 10024's X25519MLKEM768 combiner. both combine
