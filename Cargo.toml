@@ -121,6 +121,10 @@ required-features = ["std", "hybrid"]
 name = "signed"
 required-features = ["std", "sig"]
 
+[[example]]
+name = "inspect"
+required-features = ["std"]
+
 [features]
 default = ["std"]
 std = ["alloc", "hpke/getrandom"]

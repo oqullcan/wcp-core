@@ -14,7 +14,7 @@ libfuzzer-sys = "0.4"
 
 [dependencies.wcp-core]
 path = ".."
-features = ["hybrid", "sig", "armor"]
+features = ["hybrid", "sig", "armor", "text"]
 
 [[bin]]
 name = "parse"
@@ -61,6 +61,13 @@ bench = false
 [[bin]]
 name = "armor"
 path = "fuzz_targets/armor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text"
+path = "fuzz_targets/text.rs"
 test = false
 doc = false
 bench = false

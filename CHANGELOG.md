@@ -20,6 +20,8 @@
 - add `Envelope::is_hybrid` and a distinct `Error::BadArmor`.
 - document that a low-order x25519 public key half parses and seals but
   never opens; sweep the parse benchmark over envelope sizes.
+- add an inspect example and a text fuzz target; fail ci on a dirty tree and
+  run the alloc-only tests.
 - refine the passphrase and terminal host contract and the passphrase example.
 - the corpus driver reports every failing case at once.
 - add a negative vector corpus driving every api surface.

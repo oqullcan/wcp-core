@@ -67,6 +67,10 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo test --no-default-features
         if: matrix.toolchain == 'stable'
+      # alloc-only integration tests (e.g. tests/kat.rs) are gated on alloc,
+      # so they never run under --no-default-features alone.
+      - run: cargo test --no-default-features --features alloc
+        if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
         if: matrix.toolchain == 'stable'
       - run: cargo check --no-default-features --features wasm --target wasm32-wasip1
@@ -85,6 +89,10 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo package --allow-dirty
         if: matrix.toolchain == 'stable'
+      # fail if a step above wrote to the tree: a new *.proptest-regressions
+      # file, a regenerated vector, or any other tracked/untracked change.
+      - run: git diff --exit-code
+      - run: test -z "$(git status --porcelain)"
 
   api:
     runs-on: ubuntu-latest
