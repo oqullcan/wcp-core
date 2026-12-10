@@ -254,23 +254,37 @@ the library only sees byte slices. the embedding application owns:
   file.
 - permissions: unix mode bits and umask. on windows `0600` is advisory; set
   acls instead.
+- output handling: create the target lazily on the first write, never on
+  failure. flush even for empty plaintext, close with checked errors, or use
+  a temp file plus rename. decide the overwrite policy up front.
 - durable writes: write a temporary file, fsync it, atomically replace the
   target, then fsync the directory. a rename is atomic but not durable by
   itself.
-- partial output: on error remove the temporary file, never leave a truncated
-  secret, and decide up front whether an existing target is overwritten.
-- terminal detection and output policy: `isatty` on unix; `CONIN$`/`CONOUT$`
-  and vt mode on windows. refuse to write binary ciphertext or key material
-  to a terminal.
+- partial output: on error remove the temporary file and never leave a
+  truncated secret.
+- terminal detection: `isatty` on unix; `CONIN$`/`CONOUT$` and vt mode on
+  windows.
+- terminal output predicate: buffer the output first, then require valid
+  utf-8 and no control chars except `\n`, `\r` and `\t`. refuse to write
+  binary ciphertext or key material to a terminal unless the user explicitly
+  asked for it.
 - stdin: read once, cap the size, and reject trailing data.
+- input caps: text key and recipient files 16 MiB, per-line 8 KiB, pem-style
+  keys 16 KiB, armor sniff window 1024 bytes. reject over-size input by
+  reading `N+1` bytes, never by truncating.
 - text input: strip crlf, and beware powershell mangling headers (bom,
   re-encoding, `>` redirection writing utf-16).
-- passphrase entry and derivation: read from `/dev/tty` (unix) or
-  `CONIN$`/`CONOUT$` (windows), never stdin when it carries ciphertext; disable
-  echo; cap length; strip trailing crlf; empty input means cancel; sanitize
-  prompt text. prompt once, lazily, only after the envelope parses and the
-  suite is enabled; cap retries and the kdf work factor (a memory-hard kdf). a
-  wrong passphrase is indistinguishable from a wrong key.
+- key files: skip `#` and empty lines, validate utf-8 on each non-comment
+  line, report line numbers but never line contents, and keep secret lines in
+  zeroizing buffers.
+- passphrase entry and derivation: read from `/dev/tty` first, or stdin only
+  if it is a tty; `CONIN$`/`CONOUT$` on windows. disable echo, strip only a
+  trailing `\r\n`, and cap the length (e.g. 1 MiB). sanitize prompt text
+  (control chars to U+FFFD except `\n` and `\t`). empty input means cancel on
+  decrypt but may mean autogenerate on encrypt. prompt once, lazily, only
+  after the envelope parses and the suite is enabled; cap retries and the kdf
+  work factor on both encrypt and decrypt. a wrong passphrase is
+  indistinguishable from a wrong key.
 - zeroizing caller-held plaintext and seed buffers.
 
 ## license

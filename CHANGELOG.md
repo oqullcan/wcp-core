@@ -9,6 +9,11 @@
 - add `open_owned` and the psk/hybrid variants, returning
   `Zeroizing<Vec<u8>>`; re-export `Zeroizing`.
 - enable `zeroize/alloc` explicitly from the `alloc` feature.
+- add `open_capped`/`open_psk_capped` and `Metadata::fits`, so untrusted
+  envelopes can be size-capped before allocating.
+- add a negative vector corpus driving every api surface.
+- run the whole test matrix daily and add a dependency canary on push.
+- fix `dearmor_into` rejecting a final line ending in `\r` without a newline.
 - add edge-case tests for armor, text, parse boundaries and inout buffers.
 - add generative parse properties and tighten the fuzz invariants.
 - document the inout buffer contracts and add a passphrase example.

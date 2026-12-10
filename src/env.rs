@@ -201,6 +201,35 @@ pub struct Metadata {
     pub total: usize,
 }
 
+impl Metadata {
+    /// whether the payload and the whole envelope fit within `max`.
+    ///
+    /// true when both [`payload_len`](Self::payload_len) and
+    /// [`total`](Self::total) are at most `max`. structural only, like the
+    /// fields: it does not verify anything. no arithmetic is performed, so it
+    /// cannot overflow.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// let meta = Envelope::parse(&bytes).unwrap().metadata();
+    /// assert!(meta.fits(bytes.len()));
+    /// assert!(!meta.fits(bytes.len() - 1));
+    /// assert!(!meta.fits(meta.payload_len)); // total includes the overhead
+    /// # }
+    /// ```
+    pub const fn fits(&self, max: usize) -> bool {
+        self.payload_len <= max && self.total <= max
+    }
+}
+
 pub(crate) fn header(suite: Suite) -> [u8; HEADER_LEN] {
     [VERSION, suite.id()]
 }
@@ -877,6 +906,11 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 /// the returned plaintext is not wiped on drop. use [`open_owned`] when you
 /// want it zeroized automatically.
 ///
+/// `bytes` is attacker-controlled and the output buffer is sized from it.
+/// when opening an untrusted envelope, cap it with [`open_capped`], e.g.
+/// `open_capped(info, sk, bytes, aad, 16 << 20)`, or pre-check
+/// [`Metadata::fits`].
+///
 /// # Examples
 ///
 /// ```
@@ -893,8 +927,58 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 #[cfg(feature = "alloc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn open(info: &[u8], sk: &PrivateKey, bytes: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
+    open_with_limit(info, sk, bytes, aad, usize::MAX)
+}
+
+#[cfg(feature = "alloc")]
+fn open_with_limit(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    aad: &[u8],
+    max: usize,
+) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
+    if env.metadata().payload_len > max {
+        return Err(Error::BadLength);
+    }
     open_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, aad)
+}
+
+/// open an envelope, rejecting it if the plaintext would exceed `max` bytes.
+///
+/// same as [`open`], but the envelope is rejected with [`Error::BadLength`]
+/// before any allocation or crypto when its implied plaintext length
+/// (`ct.len() - TAG_LEN`) is greater than `max`. use this for untrusted input,
+/// with a cap you chose, e.g. `16 << 20` for 16 MiB.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Error, KeyPair, info, open_capped, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// assert_eq!(open_capped(&ctx, keys.private(), &env, b"", 1 << 20).unwrap(), b"payload");
+/// assert_eq!(
+///     open_capped(&ctx, keys.private(), &env, b"", 3),
+///     Err(Error::BadLength),
+/// );
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn open_capped(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    aad: &[u8],
+    max: usize,
+) -> Result<Vec<u8>, Error> {
+    open_with_limit(info, sk, bytes, aad, max)
 }
 
 /// open an envelope into a plaintext buffer that wipes itself on drop.
@@ -1067,6 +1151,11 @@ pub fn seal_psk(
 /// the returned plaintext is not wiped on drop. use [`open_psk_owned`] when
 /// you want it zeroized automatically.
 ///
+/// `bytes` is attacker-controlled and the output buffer is sized from it.
+/// when opening an untrusted envelope, cap it with [`open_psk_capped`], e.g.
+/// `open_psk_capped(info, sk, psk, bytes, aad, 16 << 20)`, or pre-check
+/// [`Metadata::fits`].
+///
 /// # Examples
 ///
 /// ```
@@ -1090,8 +1179,63 @@ pub fn open_psk(
     bytes: &[u8],
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    open_psk_with_limit(info, sk, psk, bytes, aad, usize::MAX)
+}
+
+#[cfg(feature = "alloc")]
+fn open_psk_with_limit(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    aad: &[u8],
+    max: usize,
+) -> Result<Vec<u8>, Error> {
     let env = Envelope::parse(bytes)?;
+    if env.metadata().payload_len > max {
+        return Err(Error::BadLength);
+    }
     open_psk_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, psk, &env, aad)
+}
+
+/// open a psk envelope, rejecting it if the plaintext would exceed `max` bytes.
+///
+/// same as [`open_psk`], but the envelope is rejected with [`Error::BadLength`]
+/// before any allocation or crypto when its implied plaintext length
+/// (`ct.len() - TAG_LEN`) is greater than `max`.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Error, KeyPair, Psk, info, open_psk_capped, seal_psk};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// assert_eq!(
+///     open_psk_capped(&ctx, keys.private(), &psk, &env, b"", 1 << 20).unwrap(),
+///     b"payload",
+/// );
+/// assert_eq!(
+///     open_psk_capped(&ctx, keys.private(), &psk, &env, b"", 3),
+///     Err(Error::BadLength),
+/// );
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn open_psk_capped(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    aad: &[u8],
+    max: usize,
+) -> Result<Vec<u8>, Error> {
+    open_psk_with_limit(info, sk, psk, bytes, aad, max)
 }
 
 /// open a psk envelope into a plaintext buffer that wipes itself on drop.

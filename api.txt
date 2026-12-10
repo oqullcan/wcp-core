@@ -33,6 +33,8 @@ pub wcp_core::env::Metadata::payload_len: usize
 pub wcp_core::env::Metadata::suite: u8
 pub wcp_core::env::Metadata::total: usize
 pub wcp_core::env::Metadata::version: u8
+impl wcp_core::env::Metadata
+pub const fn wcp_core::env::Metadata::fits(&self, usize) -> bool
 impl core::clone::Clone for wcp_core::env::Metadata
 pub fn wcp_core::env::Metadata::clone(&self) -> Self
 impl core::cmp::Eq for wcp_core::env::Metadata
@@ -59,10 +61,12 @@ pub fn wcp_core::env::export_psk_authenticated(&[u8], &wcp_core::key::PrivateKey
 pub fn wcp_core::env::info(&[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::env::info_into(&mut [u8], &[u8], &[u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::env::open(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::open_capped(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::env::open_inout(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::env::open_inout_slice<'a>(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8], &'a mut [u8]) -> core::result::Result<&'a mut [u8], wcp_core::err::Error>
 pub fn wcp_core::env::open_owned(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<zeroize::Zeroizing<alloc::vec::Vec<u8>>, wcp_core::err::Error>
 pub fn wcp_core::env::open_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::env::open_psk_capped(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::env::open_psk_owned(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<zeroize::Zeroizing<alloc::vec::Vec<u8>>, wcp_core::err::Error>
 pub fn wcp_core::env::seal(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::env::seal_inout_slice<'a>(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut [u8], &'a mut [u8], &mut impl rand_core::CryptoRng) -> core::result::Result<&'a [u8], wcp_core::err::Error>
@@ -260,6 +264,8 @@ pub wcp_core::Metadata::payload_len: usize
 pub wcp_core::Metadata::suite: u8
 pub wcp_core::Metadata::total: usize
 pub wcp_core::Metadata::version: u8
+impl wcp_core::env::Metadata
+pub const fn wcp_core::env::Metadata::fits(&self, usize) -> bool
 impl core::clone::Clone for wcp_core::env::Metadata
 pub fn wcp_core::env::Metadata::clone(&self) -> Self
 impl core::cmp::Eq for wcp_core::env::Metadata
@@ -322,10 +328,12 @@ pub fn wcp_core::export_psk_authenticated(&[u8], &wcp_core::key::PrivateKey, &wc
 pub fn wcp_core::info(&[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::info_into(&mut [u8], &[u8], &[u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::open(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::open_capped(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::open_inout(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8], &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::open_inout_slice<'a>(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8], &mut [u8], &'a mut [u8]) -> core::result::Result<&'a mut [u8], wcp_core::err::Error>
 pub fn wcp_core::open_owned(&[u8], &wcp_core::key::PrivateKey, &[u8], &[u8]) -> core::result::Result<zeroize::Zeroizing<alloc::vec::Vec<u8>>, wcp_core::err::Error>
 pub fn wcp_core::open_psk(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
+pub fn wcp_core::open_psk_capped(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8], usize) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::open_psk_owned(&[u8], &wcp_core::key::PrivateKey, &wcp_core::env::Psk<'_>, &[u8], &[u8]) -> core::result::Result<zeroize::Zeroizing<alloc::vec::Vec<u8>>, wcp_core::err::Error>
 pub fn wcp_core::seal(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8]) -> core::result::Result<alloc::vec::Vec<u8>, wcp_core::err::Error>
 pub fn wcp_core::seal_inout_slice<'a>(&[u8], &wcp_core::key::PublicKey, &[u8], &[u8], &mut [u8], &'a mut [u8], &mut impl rand_core::CryptoRng) -> core::result::Result<&'a [u8], wcp_core::err::Error>

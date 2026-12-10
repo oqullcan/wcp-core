@@ -11,7 +11,10 @@ fn public_roundtrip() {
     let keys = keys();
     let text = keys.public().to_text();
     assert!(text.starts_with("wcp1"), "public prefix is lowercase wcp");
-    assert_eq!(&PublicKey::from_text(&text).unwrap(), keys.public());
+    let parsed = PublicKey::from_text(&text).unwrap();
+    assert_eq!(&parsed, keys.public());
+    // canonical re-encode is byte for byte the input.
+    assert_eq!(parsed.to_text(), text);
 
     let mut buf = [0u8; 4096];
     let n = keys.public().to_text_into(&mut buf).unwrap();
@@ -128,6 +131,45 @@ fn truncation_and_trailing_junk() {
     // cut inside the payload but keep a plausible suffix.
     let short = format!("{}{}", &text[..20], &text[30..]);
     assert!(PublicKey::from_text(&short).is_err());
+}
+
+#[test]
+fn single_character_flip() {
+    let text = keys().public().to_text();
+    let mut bytes = text.into_bytes();
+    let i = bytes.len() / 2;
+    bytes[i] = if bytes[i] == b'q' { b'p' } else { b'q' };
+    let bad = String::from_utf8(bytes).unwrap();
+    assert_eq!(PublicKey::from_text(&bad), Err(Error::BadKey));
+}
+
+// non-ascii input must be a typed error, never a panic (e.g. a char boundary
+// or charset lookup on multi-byte utf-8).
+fn assert_bad_key_no_panic(case: &str) {
+    match std::panic::catch_unwind(|| PublicKey::from_text(case)) {
+        Ok(res) => assert_eq!(res, Err(Error::BadKey), "from_text {case:?}"),
+        Err(_) => panic!("from_text panicked on {case:?}"),
+    }
+    match std::panic::catch_unwind(|| {
+        let mut out = [0u8; PUBLIC_LEN];
+        PublicKey::from_text_into(case, &mut out)
+    }) {
+        Ok(res) => assert_eq!(res, Err(Error::BadKey), "from_text_into {case:?}"),
+        Err(_) => panic!("from_text_into panicked on {case:?}"),
+    }
+}
+
+#[test]
+fn non_ascii_is_rejected_without_panic() {
+    let text = keys().public().to_text();
+    let cases = [
+        "\u{212a}".to_string(),
+        "AA3100AC\u{212a}".to_string(),
+        format!("{}\u{ff11}{}", &text[..10], &text[10..]),
+    ];
+    for case in cases {
+        assert_bad_key_no_panic(&case);
+    }
 }
 
 #[cfg(feature = "hybrid-inout")]

@@ -66,6 +66,35 @@ oidc token, then runs `cargo publish`. the ci gate covers `cargo deny`,
 on pull requests and on a schedule, so it is not part of the tag gate. a
 manual `cargo publish` remains a fallback if the workflow cannot run.
 
+## artifact verification
+
+releases are cut from a signed annotated tag and published through crates.io
+trusted publishing.
+
+verified today:
+
+- the tag is annotated, equals `v<cargo version>`, points at the release
+  commit on `main`, and the `ci` workflow passed for it.
+- the crate is published by the trusted-publishing exchange, so crates.io
+  records the sigstore provenance and a checksum for the uploaded artifact.
+
+not verified yet:
+
+- no transparency-log proof of the tag or the build.
+- no github release attestation for the crate artifact.
+- the tag signature itself is not checked by the workflow, because the runner
+  has no public key of the signer.
+
+how a user verifies the crate:
+
+- `git verify-tag vX.Y.Z` against the maintainer's public key, then check the
+  tag matches the crate version.
+- compare the crates.io checksum (the `checksum` in `Cargo.lock` or the index
+  entry) with the downloaded `.crate`, and check the sigstore provenance shown
+  on crates.io.
+- run `cargo vet` in a project that depends on it, or review the
+  `supply-chain/` audits and exemptions.
+
 ## yank policy
 
 yank only a broken or security-relevant release. publish a fixed patch first,

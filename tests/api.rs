@@ -162,6 +162,51 @@ fn oversized_inputs() {
 }
 
 #[test]
+fn info_at_u16_max_roundtrips() {
+    let kp = KeyPair::generate();
+    let prefix = b"app";
+    // the info string is u16 length-prefixed, so exactly u16::MAX bytes is the cap.
+    let context = vec![0u8; u16::MAX as usize - 2 - prefix.len()];
+    let inf = info(prefix, &context).unwrap();
+    assert_eq!(inf.len(), u16::MAX as usize);
+
+    let env = seal(&inf, kp.public(), b"secret", b"aad").unwrap();
+    assert_eq!(open(&inf, kp.private(), &env, b"aad").unwrap(), b"secret");
+
+    // one byte past the cap is rejected.
+    let context = vec![0u8; u16::MAX as usize + 1 - 2 - prefix.len()];
+    assert_eq!(info(prefix, &context), Err(Error::BadLength));
+}
+
+#[test]
+fn concurrent_open_and_export() {
+    let kp = KeyPair::from_ikm(&[5; 32]).unwrap();
+    let inf = info(b"app", b"concurrent").unwrap();
+    let pt = b"shared plaintext";
+    let env = seal(&inf, kp.public(), pt, b"aad").unwrap();
+
+    let mut expected = [0u8; 32];
+    export(&inf, kp.private(), &env, b"ctx", &mut expected).unwrap();
+
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            handles.push(s.spawn(|| {
+                let opened = open(&inf, kp.private(), &env, b"aad").unwrap();
+                let mut secret = [0u8; 32];
+                export(&inf, kp.private(), &env, b"ctx", &mut secret).unwrap();
+                (opened, secret)
+            }));
+        }
+        for h in handles {
+            let (opened, secret) = h.join().unwrap();
+            assert_eq!(opened, pt);
+            assert_eq!(secret, expected);
+        }
+    });
+}
+
+#[test]
 fn failed_open_leaves_no_plaintext() {
     // canary: relies on the aead checking the tag before decrypting
     let kp = KeyPair::from_ikm(&[3; 32]).unwrap();

@@ -81,6 +81,49 @@ fn final_newline_is_optional() {
 }
 
 #[test]
+fn final_cr_without_newline_is_accepted() {
+    // age trims \r on every line, including a last line with no newline.
+    let bytes = sample(10);
+    let text = to_armor(&bytes).unwrap();
+    let no_newline = text.trim_end_matches('\n');
+    let cr = format!("{no_newline}\r");
+    assert!(cr.ends_with(&format!("{END}\r")));
+    assert_eq!(from_armor(&cr).unwrap(), bytes);
+}
+
+#[test]
+fn mangled_encodings_are_rejected() {
+    let text = to_armor(b"payload").unwrap();
+
+    let mut bom = vec![0xef, 0xbb, 0xbf];
+    bom.extend_from_slice(text.as_bytes());
+    let utf16le: Vec<u8> = text.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+    let utf16be: Vec<u8> = text.encode_utf16().flat_map(|u| u.to_be_bytes()).collect();
+    let trailing_space = text.replacen(BEGIN, &format!("{BEGIN} "), 1);
+
+    let cases: &[(&str, Vec<u8>)] = &[
+        ("utf-8 bom", bom),
+        ("utf-16le", utf16le),
+        ("utf-16be", utf16be),
+        ("marker trailing space", trailing_space.into_bytes()),
+    ];
+    for (name, input) in cases {
+        let mut out = [0u8; 32];
+        assert_eq!(dearmor_into(input, &mut out), Err(Error::BadKey), "{name}");
+    }
+}
+
+#[test]
+fn long_line_is_rejected_without_large_output() {
+    // a 1 mib data line fails the 64-column rule before any base64 is decoded,
+    // so an empty output buffer is enough: the work is bounded by the input.
+    let long = "A".repeat(1 << 20);
+    let text = format!("{BEGIN}\n{long}\n{END}\n");
+    let mut out = [];
+    assert_eq!(dearmor_into(text.as_bytes(), &mut out), Err(Error::BadKey));
+}
+
+#[test]
 fn wrong_markers_are_rejected() {
     let text = to_armor(b"payload").unwrap();
     let bad_begin = text.replacen(BEGIN, "-----BEGIN WCP FILE-----", 1);

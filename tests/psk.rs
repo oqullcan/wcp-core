@@ -144,6 +144,23 @@ fn bad_bundle() {
 }
 
 #[test]
+fn psk_at_u16_max_roundtrips() {
+    let kp = KeyPair::generate();
+    let inf = info(b"app", b"psk").unwrap();
+    let key = vec![0x11; u16::MAX as usize];
+    let id = vec![0x22; u16::MAX as usize];
+    let psk = Psk::new(&key, &id).unwrap();
+    assert_eq!(psk.key().len(), u16::MAX as usize);
+    assert_eq!(psk.id().len(), u16::MAX as usize);
+
+    let env = seal_psk(&inf, kp.public(), &psk, b"secret", b"aad").unwrap();
+    assert_eq!(
+        open_psk(&inf, kp.private(), &psk, &env, b"aad").unwrap(),
+        b"secret"
+    );
+}
+
+#[test]
 fn export_psk() {
     let kp = KeyPair::from_ikm(&[6; 32]).unwrap();
     let inf = info(b"app", b"psk").unwrap();

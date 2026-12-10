@@ -209,7 +209,12 @@ fn next_line<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
         }
         None => {
             *rest = &[];
-            Some(all)
+            // a final line without a newline still gets its cr trimmed
+            let mut line = all;
+            if line.last() == Some(&b'\r') {
+                line = &line[..line.len() - 1];
+            }
+            Some(line)
         }
     }
 }
