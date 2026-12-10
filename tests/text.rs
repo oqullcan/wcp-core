@@ -87,6 +87,21 @@ fn mixed_case() {
 }
 
 #[test]
+fn case_is_lenient_but_never_mixed() {
+    let keys = keys();
+
+    // bech32 decoders may accept a uniformly re-cased string; pin that so the
+    // rule is intentional: canonical output is lowercase public / uppercase
+    // secret, mixed case is rejected, uniform case is accepted.
+    let upper = keys.public().to_text().to_ascii_uppercase();
+    assert_eq!(&PublicKey::from_text(&upper).unwrap(), keys.public());
+
+    let lower = keys.private().to_text().to_ascii_lowercase();
+    let parsed = PrivateKey::from_text(&lower).unwrap();
+    assert_eq!(parsed.as_seed(), keys.private().as_seed());
+}
+
+#[test]
 fn truncation_and_trailing_junk() {
     let text = keys().public().to_text();
     assert_eq!(

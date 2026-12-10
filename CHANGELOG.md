@@ -9,6 +9,10 @@
 - add `open_owned` and the psk/hybrid variants, returning
   `Zeroizing<Vec<u8>>`; re-export `Zeroizing`.
 - enable `zeroize/alloc` explicitly from the `alloc` feature.
+- restructure the spec: conventions and grammar, document status, version
+  and error registries, a complete vector table, security considerations and
+  references.
+- document key custody, the secret inventory and the text case rule.
 - harden the safe file io example and run it on every os.
 - document host duties per platform, the extension scope and strict parsing.
 - add a psk vector and seed the fuzz corpora from the committed vectors.

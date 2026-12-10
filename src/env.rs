@@ -353,7 +353,8 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
 
 /// open into a caller-provided buffer, without allocating.
 ///
-/// on error, `out` is left in an unspecified state and must not be used.
+/// on error, any plaintext written to `out` is zeroed, but `out` must still
+/// not be used.
 #[allow(clippy::too_many_arguments)]
 fn open_mode_inout_base<K: KemTrait>(
     suite: Suite,
@@ -641,7 +642,8 @@ pub fn seal_inout_with_rng(
 
 /// open into a caller-provided buffer, without allocating.
 ///
-/// on error, `out` is left in an unspecified state and must not be used.
+/// on error, any plaintext written to `out` is zeroed, but `out` must still
+/// not be used.
 ///
 /// # Examples
 ///

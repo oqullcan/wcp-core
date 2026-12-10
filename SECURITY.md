@@ -55,6 +55,27 @@ dependency needs a newer toolchain.
 - never log a `PrivateKey`, a `Psk` key, or seed bytes.
 - use one suite per deployment and reject suites the build does not enable.
 
+## secret inventory
+
+zeroization is best-effort. the library wipes what it owns on drop and on the
+error paths it controls, but the compiler may keep copies in registers or
+stack slots, and the allocator may reuse freed pages without clearing them. a
+wipe is not proof the bytes are gone from the process.
+
+| secret | wiped by the library | caller's responsibility |
+| --- | --- | --- |
+| private seed (`PrivateKey`) | zeroized on drop | zeroize any copy taken with `as_seed` |
+| psk key | not owned, never wiped; `Psk` borrows it | zeroize the backing buffer |
+| psk id | not wiped; bound into the key schedule | treat as non-secret; `Debug` prints it |
+| plaintext from `open` | not wiped (plain `Vec`) | zeroize it, or use `open_owned` |
+| `open_owned` output | zeroized when the `Zeroizing` value drops | drop it promptly |
+| `export` output | zeroized on error; left intact on success | zeroize the `out` buffer after use |
+| inout buffers | on error the written plaintext region is zeroized | on success the plaintext in `out` is yours to wipe |
+| text-encoded secret keys | `from_text` wipes its decode buffer; `to_text` output is not wiped | zeroize the `String` or buffer holding the encoded key |
+| armor input | not a secret: armor wraps envelopes only | none |
+
+`Psk`'s `Debug` redacts the key but prints the id.
+
 ## supply chain
 
 `cargo vet` runs in ci. its exemptions are **not audits**: they record trusted
@@ -92,6 +113,9 @@ crates and the process to replace exemptions with imported audits.
 - any extension trait a caller adds is inside the caller's tcb, not a
   sandbox.
 - there is no plugin or dynamic-loading mechanism.
+- key custody (passphrase prompts, agent or plugin processes, key files at
+  rest) belongs to the host. wcp-core deliberately has no agent or plugin
+  mechanism.
 - file metadata and path aliasing are outside the threat model.
 
 ## design notes

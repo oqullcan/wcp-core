@@ -125,15 +125,20 @@ with `--features text`, keys can be written as text: `PublicKey::to_text` /
 variants. public keys are lowercase `wcp1...`, secret keys uppercase
 `WCP-SECRET-KEY-1...`; the payload carries a format version, the suite and the
 raw key or seed. raw bytes stay canonical. post-quantum keys are long, so the
-bech32 error detection is weaker than its usual 90-character guarantee: treat
-the checksum as a typo detector, not as authentication.
+bech32 error detection is weaker than its usual 90-character guarantee. the
+checksum is typo detection only and must never gate trust or key selection;
+what makes decoding safe is the exact length, format version, suite byte and
+the key's own structural validation, all checked after the checksum. the
+canonical form is lowercase for public keys and uppercase for secret keys;
+mixed case is rejected.
 
 ## armor
 
 with `--features armor`, `armor_into` / `dearmor_into` wrap an envelope in a
 pem-like block (`-----BEGIN WCP ENCRYPTED FILE-----`), and `to_armor` /
 `from_armor` are the allocating helpers. armor is explicit: the library never
-auto-detects it, so dearmor before parsing.
+auto-detects it, so dearmor before parsing. armor covers envelopes only, not
+key storage.
 
 ## no alloc
 
@@ -196,6 +201,15 @@ a plugin's passphrase or second factor becomes the `Psk` key, with the plugin
 name or slot as its id. there is no trial decryption: age/rage headers can list
 many recipients, but this envelope carries no recipient identifier, so the
 caller must already know which key to open with.
+
+### key custody
+
+age has no ssh-agent support and delegates custody to plugins or the cli.
+wcp-core has no ssh or agent path, no recipient hint in the envelope and no
+trial decryption, so a passphrase-gated lazy unlock like age's is impossible by
+design: the only key test is running `open`. `-i`-style discovery, plugin
+custody and ssh keys have no counterpart, while a plugin passphrase or second
+factor maps to `Psk`.
 
 ## limitations
 

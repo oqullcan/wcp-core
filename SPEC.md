@@ -1,5 +1,59 @@
 # envelope spec
 
+## document status
+
+this document specifies wire version `0x01`. the document itself is pre-1.0:
+its text may change, and only the wire format described here is normative. a
+document revision is not a wire version or suite: editing this file does not
+change `version` or `suite`, and a new wire version or suite needs its own
+registry entry. every normative change lands with vectors and a `CHANGELOG.md`
+entry in the same change (see `CONTRIBUTING.md`).
+
+## conventions
+
+the key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be interpreted
+as described in rfc 2119 and rfc 8174. lowercase forms are not normative.
+
+notation:
+
+- `a | b` is byte concatenation.
+- `len(x)` is the length of `x` in bytes, a decimal integer unless stated.
+- `n` is the plaintext length.
+- multi-byte integers are big-endian (network order); single bytes are as-is.
+- `0x` prefixes hexadecimal. lengths are bytes, never bits.
+
+constants:
+
+- `HEADER_LEN = 2`: `version | suite`.
+- `TAG_LEN = 16`: the aes-gcm-128 tag at the end of `ct`.
+- `enc_len(suite)`: `1088` for suite `0x01`, `1120` for suite `0x02`.
+
+grammar (abnf-style, `%xNN` is one byte):
+
+```text
+envelope = version suite enc ct
+version  = %x01
+suite    = %x01 / %x02
+enc      = 1088OCTET / 1120OCTET      ; by suite
+ct       = nOCTET tag
+tag      = 16OCTET
+
+public-key     = "wcp" "1" data 6checksum
+secret-key     = "WCP-SECRET-KEY-" "1" data 6checksum
+data           = format-version suite key-bytes
+format-version = %x01
+checksum       = 6bech32-char         ; bech32 (bip-173), not bech32m
+
+armor = begin LF *(base64-line LF) end [LF]
+begin = "-----BEGIN WCP ENCRYPTED FILE-----"
+end   = "-----END WCP ENCRYPTED FILE-----"
+```
+
+bech32 uses the `qpzry9x8gf2tvdw0s3jn54khce6mua7l` charset and the separator is
+the last `1`. public keys are lowercase, secret keys uppercase; mixed case is
+rejected. armor lines are at most 64 columns of standard base64 (rfc 4648,
+with padding). see `src/text.rs` and `src/armor.rs` for the exact encoders.
+
 ## version and suite
 
 - version: `0x01`
@@ -46,6 +100,7 @@ compatibility; add a version or suite instead.
 | `0x00` | invalid | - |
 | `0x01` | ml-kem-768 / shake128 / aes-gcm-128 | `0x0041` / `0x0010` / `0x0001` |
 | `0x02` | x-wing / shake128 / aes-gcm-128 (`hybrid`) | `0x647a` / `0x0010` / `0x0001` |
+| `0x03-0x7f` | unassigned | - |
 | `0x80-0xff` | in-tree experimental | - |
 
 - an id is never reused or reassigned.
@@ -59,6 +114,13 @@ there is no plugin or third-party suite mechanism. `Suite` is private to the
 crate, and `0x80-0xff` is reserved for in-tree experiments, not for external
 registration. a new suite ships as a crate feature in this repository, with
 vectors, kat and a spec entry, because custom crypto is forbidden.
+
+version registry:
+
+- `0x00`: invalid; never assigned.
+- `0x01`: current; the format in this document.
+- `0x02-0xff`: unassigned. a new version uses a new id and its own registry
+  entry, and does not redefine an existing suite id.
 
 ## bytes
 
@@ -199,8 +261,22 @@ feature is an alias for `alloc`; randomness always comes from the caller when
 
 ## errors
 
-`bad version`, `bad suite`, `bad length`, `bad key`, `bad psk`,
-`bad signature`, `crypto`.
+`Error::code()` is stable and can be matched on. `Error::to_string()` is for
+humans and may change.
+
+| code | condition | message |
+| --- | --- | --- |
+| `bad_version` | envelope version is not `0x01` | `bad version` |
+| `bad_suite` | suite id is unknown to this build | `bad suite` |
+| `bad_length` | buffer, key, info, psk or export length is wrong | `bad length` |
+| `bad_key` | key bytes or armor are malformed | `bad key` |
+| `bad_psk` | psk key or id is empty or too long, or the key is under 32 bytes | `bad psk` |
+| `bad_signature` | ml-dsa signature verification failed | `bad signature` |
+| `crypto` | open or seal failed: wrong key, bad tag, wrong aad or tampering, merged on purpose | `crypto error` |
+
+`crypto` is the only code for which `is_authentication()` is true, and even
+there it means "possibly authentication": it also covers hpke errors with no
+more specific variant.
 
 no panic on untrusted input: envelope, key, info and psk lengths are checked
 before they reach hpke.
@@ -232,6 +308,34 @@ does not hide metadata, does not provide anonymity, and does not authenticate
 the sender. traffic analysis and replay handling belong to the caller.
 no forward secrecy: compromise of the recipient private seed decrypts every
 previously recorded envelope for that key.
+
+## security considerations
+
+`SECURITY.md` is normative for the security policy; this section records the
+properties an implementation must preserve.
+
+- merged aead errors: `open` returns one `crypto` for wrong key, bad tag, wrong
+  aad and tampering, so it is not a decryption oracle by itself. do not
+  reintroduce a distinction through logs, timing, exit codes or different
+  responses, and do not expose `export` output as an oracle: an attacker who
+  can test many guesses against a partition can still mount a partitioning
+  oracle attack if any such side channel exists.
+- seed and key reuse: never reuse an ikm, seed or rng stream across envelopes
+  or key generations. `*_with_rng` is the only source of ephemeral and nonce
+  uniqueness, and deterministic rngs are for kat and tests only. `KeyPair::from_ikm`
+  needs uniformly random ikm at least as long as the private seed.
+- `export` is not authentication: it ignores the ciphertext and tag and does
+  not validate mode or psk. call `open` first when authenticity matters.
+- no forward secrecy: a compromised recipient seed decrypts past envelopes for
+  that key; rotate keys if that matters.
+- metadata leakage: version, suite and plaintext length are visible, and there
+  is no recipient identifier or anonymity. replay handling is the caller's.
+- 128-bit classical symmetric security: the kem is post-quantum but the
+  symmetric layer is aes-gcm-128 and shake128. do not claim more than 128-bit
+  classical security for confidentiality or integrity.
+- draft dependency: hpke-pq and x-wing are drafts. their wire format may
+  change, and interop requires the same draft and kem on both ends. before 1.0
+  a version or suite change may drop old envelopes in any minor release.
 
 ## what an observer sees
 
@@ -298,9 +402,26 @@ before it stops opening old envelopes.
 
 ## vectors
 
-- `tests/vectors/pq-mlkem768-hkdfsha256-aes128gcm.json`: official suite
-  `0x41/0x01/0x01`. verifies the ml-kem-768 and aes-gcm-128 composition.
-- `tests/data/env.txt`: local suite `0x01` vector with fixed ikm and rng.
-  verifies envelope framing for the default suite.
-- `tests/data/hybrid.txt`: local suite `0x02` vector with fixed ikm and rng.
-  pins the exact hybrid envelope bytes.
+| file | pins | provenance |
+| --- | --- | --- |
+| `tests/vectors/pq-mlkem768-hkdfsha256-aes128gcm.json` | hpke suite `0x41/0x01/0x01` (ml-kem-768, hkdf-sha256, aes-gcm-128), base mode; the ml-kem-768 and aes-gcm-128 composition | upstream official: hpkewg/hpke-pq `test-vectors.json`, appendix a.2 of `draft-ietf-hpke-pq-05` |
+| `tests/data/env.txt` | suite `0x01` envelope framing for the default suite, fixed ikm and rng | local, generated by this library |
+| `tests/data/hybrid.txt` | suite `0x02` envelope framing and the exact hybrid envelope bytes, fixed ikm and rng | local, generated by this library |
+| `tests/data/psk.txt` | suite `0x01` psk-mode envelope, fixed ikm, psk and rng | local, generated by this library |
+| `tests/data/kat-base.txt` | suite `0x01` seal/open bytes from a second implementation | independent: hpke-rs 0.8.1 with the libcrux backend |
+| `tests/data/kat-hybrid.txt` | suite `0x02` seal/open bytes from a second implementation | independent: hpke-rs 0.8.1 with the libcrux backend |
+
+the text-vector schema is checked by `tests/vector_schema.rs`; field names,
+provenance and known gaps are documented in `tests/vectors/README.md`.
+
+## references
+
+- rfc 2119 / rfc 8174: key words for requirement levels.
+- rfc 9180: hybrid public key encryption (hpke).
+- draft-ietf-hpke-pq-04: post-quantum kems for hpke. hpke 0.15.2 follows
+  `-04`; `draft-ietf-hpke-pq-05` is current.
+- fips 203: ml-kem. fips 204: ml-dsa.
+- rfc 10024: X25519MLKEM768, a different combiner from x-wing.
+- draft-connolly-cfrg-xwing-kem-06: x-wing kem, kem id `0x647a`.
+- rfc 4648: base64, used by armor.
+- bip-173: bech32, used by the key text encoding.
