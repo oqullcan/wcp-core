@@ -7,6 +7,49 @@ mod support;
 
 use support::field;
 
+// every tests/data/*.txt must be consumed by a known check or explicitly
+// listed as unhandled, so a new vector file cannot be silently ignored.
+const HANDLED: &[(&str, &str)] = &[
+    ("env.txt", "env_vector_schema"),
+    ("psk.txt", "psk_vector_schema"),
+    ("hybrid.txt", "hybrid_vector_schema (feature hybrid)"),
+    ("kat-base.txt", "tests/kat.rs"),
+    ("kat-hybrid.txt", "tests/kat.rs (feature hybrid)"),
+    ("negative.txt", "tests/corpus.rs"),
+];
+const UNHANDLED: &[&str] = &[];
+
+#[test]
+fn every_data_file_is_accounted_for() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
+    let mut found: Vec<String> = std::fs::read_dir(dir)
+        .expect("tests/data is readable")
+        .map(|entry| {
+            entry
+                .expect("readable dir entry")
+                .file_name()
+                .into_string()
+                .expect("utf-8 file name")
+        })
+        .filter(|name| name.ends_with(".txt"))
+        .collect();
+    found.sort();
+
+    for name in &found {
+        let handled = HANDLED.iter().any(|(file, _)| file == name);
+        assert!(
+            handled || UNHANDLED.contains(&name.as_str()),
+            "tests/data/{name} is neither consumed by a schema check nor listed as unhandled"
+        );
+    }
+    for (name, _) in HANDLED {
+        assert!(
+            found.iter().any(|file| file == name),
+            "tests/data/{name} is listed as handled but missing"
+        );
+    }
+}
+
 // every line must be empty, a comment, or a `key=value`. unknown keys are
 // ignored for forward compatibility; known keys must be unique.
 fn assert_known_lines(data: &str, known: &[&str]) {

@@ -2,6 +2,13 @@
 
 ## unreleased
 
+- add `to_text_secret` and the multi-key `text::parse_many`/`parse_many_at`.
+- extend the negative corpus to the psk and hybrid surfaces, with armor and
+  file-key fields.
+- add a fuzz dictionary and a corpus minimization step.
+- add a coverage workflow (report only, no threshold yet).
+- let the passphrase example read env/fd sources with caps and work-factor
+  bounds; add `--json` to the inspect example.
 - add the metadata size fields, `Metadata::suite_name` and
   `open_exact`/`open_psk_exact`.
 - add `text::abbreviate` and cap the text key length.

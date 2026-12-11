@@ -17,6 +17,25 @@ fn main() {
     let env = Envelope::parse(&bytes).unwrap();
     let meta = env.metadata();
 
+    // --json prints the metadata as a hand-built JSON object and stops.
+    if std::env::args().skip(1).any(|arg| arg == "--json") {
+        println!("{{");
+        println!("  \"version\": {},", meta.version);
+        println!("  \"suite\": {},", meta.suite);
+        println!("  \"suite_name\": \"{}\",", meta.suite_name());
+        println!("  \"header_len\": {},", meta.header_len);
+        println!("  \"enc_len\": {},", meta.enc_len);
+        println!("  \"ciphertext_len\": {},", meta.ciphertext_len);
+        println!("  \"payload_len\": {},", meta.payload_len);
+        println!("  \"overhead\": {},", meta.overhead);
+        println!("  \"total\": {},", meta.total);
+        println!("  \"min_padding\": {},", meta.min_padding);
+        println!("  \"max_padding\": {},", meta.max_padding);
+        println!("  \"is_hybrid\": {}", env.is_hybrid());
+        println!("}}");
+        return;
+    }
+
     println!("metadata:");
     println!("  version:     {}", meta.version);
     println!("  suite:       {}", meta.suite);

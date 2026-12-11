@@ -130,6 +130,8 @@ pub fn wcp_core::hybrid::PrivateKey::from_text(&str) -> core::result::Result<Sel
 pub fn wcp_core::hybrid::PrivateKey::from_text_into(&str, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::hybrid::PrivateKey::to_text(&self) -> alloc::string::String
 pub fn wcp_core::hybrid::PrivateKey::to_text_into(&self, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+impl wcp_core::hybrid::PrivateKey
+pub fn wcp_core::hybrid::PrivateKey::to_text_secret(&self) -> zeroize::Zeroizing<alloc::string::String>
 impl core::ops::drop::Drop for wcp_core::hybrid::PrivateKey
 pub fn wcp_core::hybrid::PrivateKey::drop(&mut self)
 impl zeroize::ZeroizeOnDrop for wcp_core::hybrid::PrivateKey
@@ -186,6 +188,8 @@ pub fn wcp_core::key::PrivateKey::from_text(&str) -> core::result::Result<Self, 
 pub fn wcp_core::key::PrivateKey::from_text_into(&str, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::key::PrivateKey::to_text(&self) -> alloc::string::String
 pub fn wcp_core::key::PrivateKey::to_text_into(&self, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+impl wcp_core::key::PrivateKey
+pub fn wcp_core::key::PrivateKey::to_text_secret(&self) -> zeroize::Zeroizing<alloc::string::String>
 impl core::ops::drop::Drop for wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::drop(&mut self)
 impl zeroize::ZeroizeOnDrop for wcp_core::key::PrivateKey
@@ -219,7 +223,12 @@ pub const wcp_core::sig::VERIFY_LEN: usize
 pub fn wcp_core::sig::verify(&[u8], &[u8], &[u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub fn wcp_core::sig::verify_with_context(&[u8], &[u8], &[u8], &[u8]) -> core::result::Result<(), wcp_core::err::Error>
 pub mod wcp_core::text
+pub enum wcp_core::text::TextKey
+pub wcp_core::text::TextKey::Public(wcp_core::key::PublicKey)
+pub wcp_core::text::TextKey::Secret(wcp_core::key::PrivateKey)
 pub fn wcp_core::text::abbreviate(&str, &mut impl core::fmt::Write) -> core::fmt::Result
+pub fn wcp_core::text::parse_many(&str) -> core::result::Result<alloc::vec::Vec<wcp_core::text::TextKey>, wcp_core::err::Error>
+pub fn wcp_core::text::parse_many_at(&str) -> core::result::Result<alloc::vec::Vec<wcp_core::text::TextKey>, (usize, wcp_core::err::Error)>
 #[non_exhaustive] pub enum wcp_core::Error
 pub wcp_core::Error::BadArmor
 pub wcp_core::Error::BadKey
@@ -307,6 +316,8 @@ pub fn wcp_core::key::PrivateKey::from_text(&str) -> core::result::Result<Self, 
 pub fn wcp_core::key::PrivateKey::from_text_into(&str, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 pub fn wcp_core::key::PrivateKey::to_text(&self) -> alloc::string::String
 pub fn wcp_core::key::PrivateKey::to_text_into(&self, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
+impl wcp_core::key::PrivateKey
+pub fn wcp_core::key::PrivateKey::to_text_secret(&self) -> zeroize::Zeroizing<alloc::string::String>
 impl core::ops::drop::Drop for wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::drop(&mut self)
 impl zeroize::ZeroizeOnDrop for wcp_core::key::PrivateKey

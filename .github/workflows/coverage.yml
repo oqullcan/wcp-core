@@ -1,0 +1,54 @@
+name: coverage
+
+on:
+  push:
+  pull_request:
+  # weekly; offset from the daily ci matrix (03:30), fuzz (04:00) and deps (05:00)
+  schedule:
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      # tarpaulin comes from a pinned release through install-action, which is
+      # itself pinned by sha.
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-tarpaulin@0.38.1
+      # no coverage threshold yet: this only produces and archives the report.
+      # a threshold is a policy decision, so none is enforced here.
+      - name: coverage
+        run: cargo tarpaulin --workspace --all-features --out Xml --output-dir coverage --timeout 900
+      # print the line coverage from the cobertura report into the run output
+      - name: line coverage
+        if: always()
+        run: |
+          test -f coverage/cobertura.xml || exit 0
+          python3 - <<'EOF'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("coverage/cobertura.xml").getroot()
+          rate = float(root.get("line-rate", "0"))
+          print(f"line coverage: {rate * 100:.2f}%")
+          EOF
+      - name: upload coverage report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 14
+      # codecov upload is intentionally omitted: it needs either a stored
+      # CODECOV_TOKEN or an id-token: write permission for OIDC, and the
+      # tokenless path for public repos depends on an org-level codecov
+      # setting. the xml report is archived as an artifact instead.

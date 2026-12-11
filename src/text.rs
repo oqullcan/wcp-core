@@ -21,6 +21,7 @@
 //! 4096 bytes is rejected as `bad length` before decoding.
 
 use alloc::string::String;
+use alloc::vec::Vec;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::{Error, PrivateKey, PublicKey};
@@ -55,6 +56,9 @@ const BECH32M_CONST: u32 = 0x2bc8_30a3;
 /// a key line is a few kib at most. this bounds the work done before any
 /// field is checked.
 const MAX_TEXT_LEN: usize = 4096;
+
+/// longest multi-key text file accepted by [`parse_many`], in bytes.
+const MAX_TEXT_FILE_LEN: usize = 64 * 1024;
 
 /// abbreviation threshold, in characters.
 const ABBREVIATE_MAX: usize = 60;
@@ -432,6 +436,98 @@ key_text!(
     from_seed,
     true
 );
+
+impl PrivateKey {
+    /// encode this key as text in a buffer that is zeroized on drop.
+    ///
+    /// the value is the same as [`to_text`](Self::to_text). prefer this form
+    /// when the encoded key may sit in memory: the returned string is wiped
+    /// when dropped.
+    pub fn to_text_secret(&self) -> Zeroizing<String> {
+        Zeroizing::new(self.to_text())
+    }
+}
+
+#[cfg(feature = "hybrid-inout")]
+impl hybrid::PrivateKey {
+    /// encode this key as text in a buffer that is zeroized on drop.
+    ///
+    /// the value is the same as [`to_text`](Self::to_text). prefer this form
+    /// when the encoded key may sit in memory: the returned string is wiped
+    /// when dropped.
+    pub fn to_text_secret(&self) -> Zeroizing<String> {
+        Zeroizing::new(self.to_text())
+    }
+}
+
+/// a key parsed from a multi-key text file.
+// the public key is much larger than the seed; boxing would just move the
+// bytes to the heap and add indirection to every parsed key.
+#[allow(clippy::large_enum_variant)]
+pub enum TextKey {
+    /// a public key.
+    Public(PublicKey),
+    /// a private (secret) key.
+    Secret(PrivateKey),
+}
+
+/// parse one key line, choosing the kind by its canonical case.
+fn parse_line(line: &str) -> Result<TextKey, Error> {
+    if line
+        .as_bytes()
+        .first()
+        .is_some_and(|b| b.is_ascii_uppercase())
+    {
+        PrivateKey::from_text(line).map(TextKey::Secret)
+    } else {
+        PublicKey::from_text(line).map(TextKey::Public)
+    }
+}
+
+/// shared body of [`parse_many`] and [`parse_many_at`].
+fn parse_many_inner(input: &str) -> Result<Vec<TextKey>, (usize, Error)> {
+    if input.len() > MAX_TEXT_FILE_LEN {
+        return Err((0, Error::BadLength));
+    }
+    let mut keys = Vec::new();
+    for (index, line) in input.lines().enumerate() {
+        let number = index + 1;
+        if line.len() > MAX_TEXT_LEN {
+            return Err((number, Error::BadLength));
+        }
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let key = parse_line(line).map_err(|err| (number, err))?;
+        keys.push(key);
+    }
+    if keys.is_empty() {
+        return Err((0, Error::BadKey));
+    }
+    Ok(keys)
+}
+
+/// parse a multi-key text file.
+///
+/// one key per line: public keys in their canonical lowercase form, secret
+/// keys in their canonical uppercase form. blank lines and lines whose first
+/// byte is `#` are skipped. CRLF line endings are accepted.
+///
+/// the input may be at most 64 KiB and each line at most 4096 bytes. an empty
+/// result is rejected. parsing stops at the first bad line; because [`Error`]
+/// does not carry a line number, use [`parse_many_at`] to get it.
+pub fn parse_many(input: &str) -> Result<Vec<TextKey>, Error> {
+    parse_many_inner(input).map_err(|(_, err)| err)
+}
+
+/// parse a multi-key text file, reporting the failing line.
+///
+/// behaves like [`parse_many`], but an error carries the 1-based line number
+/// as `(line, error)`. line `0` means the whole input: the 64 KiB input cap,
+/// or an empty result.
+pub fn parse_many_at(input: &str) -> Result<Vec<TextKey>, (usize, Error)> {
+    parse_many_inner(input)
+}
 
 #[cfg(test)]
 mod tests {

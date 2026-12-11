@@ -1,5 +1,6 @@
 #![cfg(feature = "text")]
 
+use wcp_core::text::{TextKey, parse_many, parse_many_at};
 use wcp_core::{Error, KeyPair, PRIVATE_SEED_LEN, PUBLIC_LEN, PrivateKey, PublicKey};
 
 fn keys() -> KeyPair {
@@ -249,6 +250,88 @@ fn parse_errors_are_not_secrets() {
     assert!(errors > 0);
 }
 
+#[test]
+fn secret_text_is_zeroizing() {
+    let keys = keys();
+    let plain = keys.private().to_text();
+    let secret = keys.private().to_text_secret();
+    assert_eq!(secret.as_str(), plain);
+    // derefs through zeroizing to str.
+    let as_str: &str = &secret;
+    assert_eq!(as_str, plain);
+}
+
+#[test]
+fn parse_many_mixed_with_comments_and_crlf() {
+    let keys = keys();
+    let input = format!(
+        "# a comment\n\n{}\r\n   \n{}\r\n# trailing\n",
+        keys.public().to_text(),
+        keys.private().to_text()
+    );
+    let parsed = parse_many(&input).unwrap();
+    assert_eq!(parsed.len(), 2);
+    match &parsed[0] {
+        TextKey::Public(key) => assert_eq!(key, keys.public()),
+        TextKey::Secret(_) => panic!("expected a public key"),
+    }
+    match &parsed[1] {
+        TextKey::Secret(key) => assert_eq!(key.as_seed(), keys.private().as_seed()),
+        TextKey::Public(_) => panic!("expected a secret key"),
+    }
+}
+
+#[test]
+fn parse_many_requires_canonical_case() {
+    let keys = keys();
+    let upper_public = keys.public().to_text().to_ascii_uppercase();
+    let lower_private = keys.private().to_text().to_ascii_lowercase();
+    assert_eq!(parse_many(&upper_public).err(), Some(Error::BadKey));
+    assert_eq!(parse_many(&lower_private).err(), Some(Error::BadKey));
+}
+
+#[test]
+fn parse_many_rejects_oversized_file() {
+    let mut input = String::new();
+    while input.len() <= 64 * 1024 {
+        input.push_str("# filler\n");
+    }
+    assert_eq!(parse_many(&input).err(), Some(Error::BadLength));
+    assert_eq!(parse_many_at(&input).err(), Some((0, Error::BadLength)));
+}
+
+#[test]
+fn parse_many_rejects_oversized_line() {
+    let input = format!("#{}\n{}", "a".repeat(4096), keys().public().to_text());
+    assert!(input.len() < 64 * 1024);
+    assert_eq!(parse_many(&input).err(), Some(Error::BadLength));
+    assert_eq!(parse_many_at(&input).err(), Some((1, Error::BadLength)));
+}
+
+#[test]
+fn parse_many_rejects_empty() {
+    for input in ["", "\n\n", "# only a comment\n", "   \n"] {
+        assert_eq!(parse_many(input).err(), Some(Error::BadKey), "{input:?}");
+        assert_eq!(
+            parse_many_at(input).err(),
+            Some((0, Error::BadKey)),
+            "{input:?}"
+        );
+    }
+}
+
+#[test]
+fn parse_many_reports_bad_line() {
+    let keys = keys();
+    let input = format!(
+        "{}\nnot a key\n{}\n",
+        keys.public().to_text(),
+        keys.private().to_text()
+    );
+    assert_eq!(parse_many(&input).err(), Some(Error::BadKey));
+    assert_eq!(parse_many_at(&input).err(), Some((2, Error::BadKey)));
+}
+
 #[cfg(feature = "hybrid-inout")]
 mod suite2 {
     use super::*;
@@ -284,6 +367,16 @@ mod suite2 {
         let n = hybrid::PrivateKey::from_text_into(&text, &mut raw).unwrap();
         assert_eq!(n, hybrid::PRIVATE_SEED_LEN);
         raw.fill(0);
+    }
+
+    #[test]
+    fn secret_text_is_zeroizing() {
+        let keys = keys();
+        let plain = keys.private().to_text();
+        let secret = keys.private().to_text_secret();
+        assert_eq!(secret.as_str(), plain);
+        let as_str: &str = &secret;
+        assert_eq!(as_str, plain);
     }
 
     #[test]

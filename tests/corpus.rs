@@ -13,10 +13,34 @@ use std::fmt;
 use std::panic::{self, AssertUnwindSafe};
 
 use sha2::{Digest, Sha256};
-use wcp_core::{Envelope, Error, HEADER_LEN, PrivateKey, TAG_LEN, open, open_inout};
+use wcp_core::{
+    Envelope, Error, HEADER_LEN, PrivateKey, Psk, TAG_LEN, open, open_inout, open_psk,
+    open_psk_exact, open_psk_owned,
+};
+
+#[cfg(feature = "hybrid-inout")]
+use wcp_core::hybrid;
 
 fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Mode {
+    Base,
+    Psk,
+    Hybrid,
+}
+
+impl Mode {
+    fn parse(value: &str) -> Self {
+        match value {
+            "base" => Self::Base,
+            "psk" => Self::Psk,
+            "hybrid" => Self::Hybrid,
+            other => panic!("unknown mode {other:?}"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -52,12 +76,27 @@ impl Expect {
 
 struct Case {
     name: String,
+    mode: Option<Mode>,
     bytes: Option<Vec<u8>>,
     sk: Option<Vec<u8>>,
+    psk: Option<Vec<u8>>,
+    psk_id: Option<Vec<u8>>,
     info: Option<Vec<u8>>,
     aad: Option<Vec<u8>>,
     expect: Option<Expect>,
     payload: Option<String>,
+    armor: Option<bool>,
+    file_key: Option<Vec<u8>>,
+}
+
+impl Case {
+    fn mode(&self) -> Mode {
+        self.mode.unwrap_or(Mode::Base)
+    }
+
+    fn armored(&self) -> bool {
+        self.armor.unwrap_or(false)
+    }
 }
 
 fn parse_corpus(data: &str) -> Vec<Case> {
@@ -91,12 +130,17 @@ fn parse_corpus(data: &str) -> Vec<Case> {
             );
             cases.push(Case {
                 name: value.to_owned(),
+                mode: None,
                 bytes: None,
                 sk: None,
+                psk: None,
+                psk_id: None,
                 info: None,
                 aad: None,
                 expect: None,
                 payload: None,
+                armor: None,
+                file_key: None,
             });
             continue;
         }
@@ -104,7 +148,8 @@ fn parse_corpus(data: &str) -> Vec<Case> {
         // forward-compatible: an unknown key is ignored, in or out of a group.
         let Some(case) = cases.last_mut() else {
             match key {
-                "bytes" | "sk" | "info" | "aad" | "expect" | "payload" => {
+                "bytes" | "sk" | "psk" | "psk_id" | "info" | "aad" | "expect" | "payload"
+                | "mode" | "armor" | "file_key" => {
                     panic!("line {}: {key} before the first case", n + 1)
                 }
                 _ => continue,
@@ -115,6 +160,10 @@ fn parse_corpus(data: &str) -> Vec<Case> {
         };
 
         match key {
+            "mode" => {
+                assert!(case.mode.is_none(), "case {}: duplicate mode", case.name);
+                case.mode = Some(Mode::parse(value));
+            }
             "bytes" => {
                 assert!(case.bytes.is_none(), "case {}: duplicate bytes", case.name);
                 case.bytes = Some(decoded());
@@ -122,6 +171,18 @@ fn parse_corpus(data: &str) -> Vec<Case> {
             "sk" => {
                 assert!(case.sk.is_none(), "case {}: duplicate sk", case.name);
                 case.sk = Some(decoded());
+            }
+            "psk" => {
+                assert!(case.psk.is_none(), "case {}: duplicate psk", case.name);
+                case.psk = Some(decoded());
+            }
+            "psk_id" => {
+                assert!(
+                    case.psk_id.is_none(),
+                    "case {}: duplicate psk_id",
+                    case.name
+                );
+                case.psk_id = Some(decoded());
             }
             "info" => {
                 assert!(case.info.is_none(), "case {}: duplicate info", case.name);
@@ -152,6 +213,19 @@ fn parse_corpus(data: &str) -> Vec<Case> {
                 );
                 case.payload = Some(value.to_ascii_lowercase());
             }
+            "armor" => {
+                assert!(case.armor.is_none(), "case {}: duplicate armor", case.name);
+                assert_eq!(value, "yes", "case {}: armor must be yes", case.name);
+                case.armor = Some(true);
+            }
+            "file_key" => {
+                assert!(
+                    case.file_key.is_none(),
+                    "case {}: duplicate file_key",
+                    case.name
+                );
+                case.file_key = Some(decoded());
+            }
             _ => {}
         }
     }
@@ -161,6 +235,25 @@ fn parse_corpus(data: &str) -> Vec<Case> {
     for case in &cases {
         assert!(case.bytes.is_some(), "case {}: missing bytes", case.name);
         assert!(case.expect.is_some(), "case {}: missing expect", case.name);
+        match case.mode() {
+            Mode::Base => {}
+            Mode::Psk => {
+                assert!(case.sk.is_some(), "case {}: psk mode needs sk", case.name);
+                assert!(case.psk.is_some(), "case {}: psk mode needs psk", case.name);
+                assert!(
+                    case.psk_id.is_some(),
+                    "case {}: psk mode needs psk_id",
+                    case.name
+                );
+            }
+            Mode::Hybrid => {
+                assert!(
+                    case.sk.is_some(),
+                    "case {}: hybrid mode needs a 32-byte sk",
+                    case.name
+                );
+            }
+        }
     }
     cases
 }
@@ -257,70 +350,7 @@ fn check_metadata(case: &str, env: &Envelope<'_>, bytes: &[u8], failures: &mut V
     check(failures, case, "metadata.total", &bytes.len(), meta.total);
 }
 
-fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
-    let mut failures = Vec::new();
-    let bytes = case.bytes.as_deref().expect("validated");
-    let expect = case.expect.expect("validated");
-    let owned_sk = match case.sk.as_deref() {
-        Some(seed) => match PrivateKey::from_seed(seed) {
-            Ok(key) => Some(key),
-            Err(e) => {
-                failures.push(Failure::new(
-                    &case.name,
-                    "PrivateKey::from_seed",
-                    "Ok",
-                    format!("Err({e:?})"),
-                ));
-                return failures;
-            }
-        },
-        None => None,
-    };
-    let sk = owned_sk.as_ref().unwrap_or(default_sk);
-    let info = case.info.as_deref().unwrap_or(b"");
-    let aad = case.aad.as_deref().unwrap_or(b"");
-
-    let parsed = Envelope::parse(bytes);
-
-    if let Some(want) = expect.error() {
-        check(
-            &mut failures,
-            &case.name,
-            "Envelope::parse",
-            &Err(want),
-            parsed.map(|_| ()),
-        );
-        check(
-            &mut failures,
-            &case.name,
-            "open",
-            &Err(want),
-            open(info, sk, bytes, aad).map(|_| ()),
-        );
-        check(
-            &mut failures,
-            &case.name,
-            "open_inout",
-            &Err(want),
-            open_inout(info, sk, bytes, aad, &mut [], &mut []).map(|_| ()),
-        );
-        return failures;
-    }
-
-    let env = match parsed {
-        Ok(env) => env,
-        Err(e) => {
-            failures.push(Failure::new(
-                &case.name,
-                "Envelope::parse",
-                "Ok",
-                format!("Err({e:?})"),
-            ));
-            return failures;
-        }
-    };
-    check_metadata(&case.name, &env, bytes, &mut failures);
-
+fn check_encode(case: &Case, env: &Envelope<'_>, bytes: &[u8], failures: &mut Vec<Failure>) {
     let encoded = env.encode();
     if encoded != bytes {
         let at = encoded
@@ -338,22 +368,71 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
             ),
         ));
     }
+}
 
+// an output buffer prefilled with a sentinel, so a failed open leaving
+// plaintext behind is visible.
+fn out_buffer(len: usize) -> Vec<u8> {
+    let mut out = support::padded(&[], len);
+    out.fill(0xaa);
+    out
+}
+
+fn aad_buffer(aad: &[u8]) -> Vec<u8> {
+    support::padded(&[], HEADER_LEN + aad.len())
+}
+
+fn check_payload(case: &Case, pt: &[u8], failures: &mut Vec<Failure>) {
+    if let Some(want) = &case.payload {
+        check(failures, &case.name, "payload", want, digest(pt));
+    }
+    if let Some(key) = &case.file_key {
+        let found = !key.is_empty() && pt.windows(key.len()).any(|window| window == key);
+        if !found {
+            failures.push(Failure::new(
+                &case.name,
+                "file_key",
+                format!("present in plaintext ({})", hex::encode(key)),
+                "not found",
+            ));
+        }
+    }
+}
+
+fn psk_of<'a>(case: &'a Case) -> Result<Psk<'a>, Error> {
+    Psk::new(
+        case.psk.as_deref().expect("validated"),
+        case.psk_id.as_deref().expect("validated"),
+    )
+}
+
+// base-mode open surfaces on a parsed envelope.
+#[allow(clippy::too_many_arguments)]
+fn open_base_surfaces(
+    case: &Case,
+    sk: &PrivateKey,
+    bytes: &[u8],
+    info: &[u8],
+    aad: &[u8],
+    env: &Envelope<'_>,
+    expect: Expect,
+    failures: &mut Vec<Failure>,
+) {
     let out_len = env.ct().len().saturating_sub(TAG_LEN);
 
     if expect == Expect::Crypto {
         check(
-            &mut failures,
+            failures,
             &case.name,
             "open",
             &Err(Error::Crypto),
             open(info, sk, bytes, aad).map(|_| ()),
         );
 
-        let mut out = vec![0xaa; out_len];
-        let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+        let mut out = out_buffer(out_len);
+        let mut aad_buf = aad_buffer(aad);
         check(
-            &mut failures,
+            failures,
             &case.name,
             "open_inout",
             &Err(Error::Crypto),
@@ -370,9 +449,9 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
         // payload is the digest of the plaintext released to the caller, which
         // on a failed open is the zeroized buffer.
         if let Some(want) = &case.payload {
-            check(&mut failures, &case.name, "payload", want, digest(&out));
+            check(failures, &case.name, "payload", want, digest(&out));
         }
-        return failures;
+        return;
     }
 
     let pt = match open(info, sk, bytes, aad) {
@@ -388,12 +467,12 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
         }
     };
 
-    let mut out = vec![0xaa; out_len];
-    let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
+    let mut out = out_buffer(out_len);
+    let mut aad_buf = aad_buffer(aad);
     match open_inout(info, sk, bytes, aad, &mut aad_buf, &mut out) {
         Ok(n) => {
             if let Some(pt) = &pt {
-                check(&mut failures, &case.name, "open_inout len", &pt.len(), n);
+                check(failures, &case.name, "open_inout len", &pt.len(), n);
                 if n == pt.len() && out[..n] != pt[..] {
                     failures.push(Failure::new(
                         &case.name,
@@ -412,8 +491,348 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
         )),
     }
 
-    if let (Some(want), Some(pt)) = (&case.payload, &pt) {
-        check(&mut failures, &case.name, "payload", want, digest(pt));
+    if let Some(pt) = &pt {
+        check_payload(case, pt, failures);
+    }
+}
+
+// psk open surfaces. there is no public psk inout api; open_psk, open_psk_exact
+// and open_psk_owned are the observable psk entry points.
+#[allow(clippy::too_many_arguments)]
+fn open_psk_surfaces(
+    case: &Case,
+    sk: &PrivateKey,
+    bytes: &[u8],
+    info: &[u8],
+    aad: &[u8],
+    env: &Envelope<'_>,
+    expect: Expect,
+    failures: &mut Vec<Failure>,
+) {
+    let psk = match psk_of(case) {
+        Ok(psk) => psk,
+        Err(e) => {
+            failures.push(Failure::new(
+                &case.name,
+                "Psk::new",
+                "Ok",
+                format!("Err({e:?})"),
+            ));
+            return;
+        }
+    };
+    let out_len = env.ct().len().saturating_sub(TAG_LEN);
+
+    if expect == Expect::Crypto {
+        check(
+            failures,
+            &case.name,
+            "open_psk",
+            &Err(Error::Crypto),
+            open_psk(info, sk, &psk, bytes, aad).map(|_| ()),
+        );
+        check(
+            failures,
+            &case.name,
+            "open_psk_exact",
+            &Err(Error::Crypto),
+            open_psk_exact(info, sk, &psk, bytes, aad, out_len).map(|_| ()),
+        );
+        check(
+            failures,
+            &case.name,
+            "open_psk_owned",
+            &Err(Error::Crypto),
+            open_psk_owned(info, sk, &psk, bytes, aad).map(|_| ()),
+        );
+        return;
+    }
+
+    let pt = match open_psk(info, sk, &psk, bytes, aad) {
+        Ok(pt) => Some(pt),
+        Err(e) => {
+            failures.push(Failure::new(
+                &case.name,
+                "open_psk",
+                "Ok",
+                format!("Err({e:?})"),
+            ));
+            None
+        }
+    };
+    if let Some(pt) = &pt {
+        check_payload(case, pt, failures);
+    }
+}
+
+// hybrid open surfaces. only compiled with the hybrid-inout feature; the
+// corpus skips hybrid cases otherwise.
+#[cfg(feature = "hybrid-inout")]
+#[allow(clippy::too_many_arguments)]
+fn open_hybrid_surfaces(
+    case: &Case,
+    sk: &hybrid::PrivateKey,
+    bytes: &[u8],
+    info: &[u8],
+    aad: &[u8],
+    env: &Envelope<'_>,
+    expect: Expect,
+    failures: &mut Vec<Failure>,
+) {
+    let out_len = env.ct().len().saturating_sub(TAG_LEN);
+
+    if expect == Expect::Crypto {
+        check(
+            failures,
+            &case.name,
+            "hybrid::open",
+            &Err(Error::Crypto),
+            hybrid::open(info, sk, bytes, aad).map(|_| ()),
+        );
+
+        let mut out = out_buffer(out_len);
+        let mut aad_buf = aad_buffer(aad);
+        check(
+            failures,
+            &case.name,
+            "hybrid::open_inout",
+            &Err(Error::Crypto),
+            hybrid::open_inout(info, sk, bytes, aad, &mut aad_buf, &mut out).map(|_| ()),
+        );
+        if !out.iter().all(|&b| b == 0) {
+            failures.push(Failure::new(
+                &case.name,
+                "hybrid::open_inout",
+                "out zeroized",
+                "plaintext left in out",
+            ));
+        }
+        return;
+    }
+
+    let pt = match hybrid::open(info, sk, bytes, aad) {
+        Ok(pt) => Some(pt),
+        Err(e) => {
+            failures.push(Failure::new(
+                &case.name,
+                "hybrid::open",
+                "Ok",
+                format!("Err({e:?})"),
+            ));
+            None
+        }
+    };
+
+    let mut out = out_buffer(out_len);
+    let mut aad_buf = aad_buffer(aad);
+    match hybrid::open_inout(info, sk, bytes, aad, &mut aad_buf, &mut out) {
+        Ok(n) => {
+            if let Some(pt) = &pt {
+                check(failures, &case.name, "hybrid::open_inout len", &pt.len(), n);
+                if n == pt.len() && out[..n] != pt[..] {
+                    failures.push(Failure::new(
+                        &case.name,
+                        "hybrid::open_inout plaintext",
+                        "matches hybrid::open",
+                        "different plaintext",
+                    ));
+                }
+            }
+        }
+        Err(e) => failures.push(Failure::new(
+            &case.name,
+            "hybrid::open_inout",
+            "Ok",
+            format!("Err({e:?})"),
+        )),
+    }
+
+    if let Some(pt) = &pt {
+        check_payload(case, pt, failures);
+    }
+}
+
+fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
+    let mut failures = Vec::new();
+    let expect = case.expect.expect("validated");
+    let raw = case.bytes.as_deref().expect("validated");
+
+    // an armored case carries the armor text as bytes: dearmor it first and
+    // drive the decoded envelope.
+    #[allow(unused_variables)]
+    let decoded: Vec<u8>;
+    let bytes = if case.armored() {
+        #[cfg(feature = "armor")]
+        {
+            let text = std::str::from_utf8(raw).expect("armor text is utf-8");
+            match wcp_core::armor::from_armor(text) {
+                Ok(value) => {
+                    decoded = value;
+                    decoded.as_slice()
+                }
+                Err(e) => {
+                    failures.push(Failure::new(
+                        &case.name,
+                        "dearmor",
+                        "Ok",
+                        format!("Err({e:?})"),
+                    ));
+                    return failures;
+                }
+            }
+        }
+        #[cfg(not(feature = "armor"))]
+        {
+            return failures;
+        }
+    } else {
+        raw
+    };
+
+    // the sk override is a suite-1 seed except in hybrid mode, where it is a
+    // 32-byte hybrid seed built below.
+    let owned_sk = match case.sk.as_deref() {
+        Some(seed) if case.mode() != Mode::Hybrid => match PrivateKey::from_seed(seed) {
+            Ok(key) => Some(key),
+            Err(e) => {
+                failures.push(Failure::new(
+                    &case.name,
+                    "PrivateKey::from_seed",
+                    "Ok",
+                    format!("Err({e:?})"),
+                ));
+                return failures;
+            }
+        },
+        _ => None,
+    };
+    let sk = owned_sk.as_ref().unwrap_or(default_sk);
+    let info = case.info.as_deref().unwrap_or(b"");
+    let aad = case.aad.as_deref().unwrap_or(b"");
+
+    #[cfg(feature = "hybrid-inout")]
+    let hybrid_sk = match (case.mode(), case.sk.as_deref()) {
+        (Mode::Hybrid, Some(seed)) => match hybrid::PrivateKey::from_seed(seed) {
+            Ok(key) => Some(key),
+            Err(e) => {
+                failures.push(Failure::new(
+                    &case.name,
+                    "hybrid::PrivateKey::from_seed",
+                    "Ok",
+                    format!("Err({e:?})"),
+                ));
+                return failures;
+            }
+        },
+        _ => None,
+    };
+
+    let parsed = Envelope::parse(bytes);
+
+    if let Some(want) = expect.error() {
+        check(
+            &mut failures,
+            &case.name,
+            "Envelope::parse",
+            &Err(want),
+            parsed.map(|_| ()),
+        );
+        match case.mode() {
+            Mode::Base => {
+                check(
+                    &mut failures,
+                    &case.name,
+                    "open",
+                    &Err(want),
+                    open(info, sk, bytes, aad).map(|_| ()),
+                );
+                check(
+                    &mut failures,
+                    &case.name,
+                    "open_inout",
+                    &Err(want),
+                    open_inout(info, sk, bytes, aad, &mut [], &mut []).map(|_| ()),
+                );
+            }
+            Mode::Psk => match psk_of(case) {
+                Ok(psk) => {
+                    check(
+                        &mut failures,
+                        &case.name,
+                        "open_psk",
+                        &Err(want),
+                        open_psk(info, sk, &psk, bytes, aad).map(|_| ()),
+                    );
+                    check(
+                        &mut failures,
+                        &case.name,
+                        "open_psk_owned",
+                        &Err(want),
+                        open_psk_owned(info, sk, &psk, bytes, aad).map(|_| ()),
+                    );
+                }
+                Err(e) => failures.push(Failure::new(
+                    &case.name,
+                    "Psk::new",
+                    "Ok",
+                    format!("Err({e:?})"),
+                )),
+            },
+            Mode::Hybrid => {
+                #[cfg(feature = "hybrid-inout")]
+                {
+                    let sk = hybrid_sk.as_ref().expect("validated");
+                    check(
+                        &mut failures,
+                        &case.name,
+                        "hybrid::open",
+                        &Err(want),
+                        hybrid::open(info, sk, bytes, aad).map(|_| ()),
+                    );
+                    check(
+                        &mut failures,
+                        &case.name,
+                        "hybrid::open_inout",
+                        &Err(want),
+                        hybrid::open_inout(info, sk, bytes, aad, &mut [], &mut []).map(|_| ()),
+                    );
+                }
+            }
+        }
+        return failures;
+    }
+
+    let env = match parsed {
+        Ok(env) => env,
+        Err(e) => {
+            failures.push(Failure::new(
+                &case.name,
+                "Envelope::parse",
+                "Ok",
+                format!("Err({e:?})"),
+            ));
+            return failures;
+        }
+    };
+    check_metadata(&case.name, &env, bytes, &mut failures);
+    check_encode(case, &env, bytes, &mut failures);
+
+    match case.mode() {
+        Mode::Base => open_base_surfaces(case, sk, bytes, info, aad, &env, expect, &mut failures),
+        Mode::Psk => open_psk_surfaces(case, sk, bytes, info, aad, &env, expect, &mut failures),
+        Mode::Hybrid => {
+            #[cfg(feature = "hybrid-inout")]
+            open_hybrid_surfaces(
+                case,
+                hybrid_sk.as_ref().expect("validated"),
+                bytes,
+                info,
+                aad,
+                &env,
+                expect,
+                &mut failures,
+            );
+        }
     }
 
     failures
@@ -436,8 +855,8 @@ fn negative_corpus() {
 
     // cases that reach open use the committed suite-1 seed from env.txt unless
     // they carry their own sk.
-    let default_sk =
-        PrivateKey::from_seed(&support::field(include_str!("data/env.txt"), "sk")).unwrap();
+    let keys = support::keypair_from(&support::field(include_str!("data/env.txt"), "sk"));
+    let default_sk = keys.private();
 
     // keep the output readable: a case panic is recorded, not printed.
     let previous_hook = panic::take_hook();
@@ -450,7 +869,14 @@ fn negative_corpus() {
         if case.name == "cross_suite" && cfg!(feature = "hybrid-inout") {
             continue;
         }
-        match panic::catch_unwind(AssertUnwindSafe(|| run(case, &default_sk))) {
+        // hybrid cases need the hybrid-inout api; armor cases need armor.
+        if case.mode() == Mode::Hybrid && !cfg!(feature = "hybrid-inout") {
+            continue;
+        }
+        if case.armored() && !cfg!(feature = "armor") {
+            continue;
+        }
+        match panic::catch_unwind(AssertUnwindSafe(|| run(case, default_sk))) {
             Ok(case_failures) => failures.extend(case_failures),
             Err(payload) => failures.push(Failure::new(
                 &case.name,

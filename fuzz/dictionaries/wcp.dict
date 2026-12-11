@@ -1,0 +1,19 @@
+# libFuzzer dictionary for the wcp-core targets.
+# header: version 1 with the default suite (ml-kem-768) and hybrid suite.
+header_default="\x01\x01"
+header_hybrid="\x01\x02"
+# armor markers, with and without the trailing newline.
+armor_begin="-----BEGIN WCP ENCRYPTED FILE-----"
+armor_end="-----END WCP ENCRYPTED FILE-----"
+armor_begin_nl="-----BEGIN WCP ENCRYPTED FILE-----\x0a"
+armor_end_nl="-----END WCP ENCRYPTED FILE-----\x0a"
+# bech32 key prefixes.
+bech32_public="wcp1"
+bech32_secret="WCP-SECRET-KEY-1"
+# short hex-ish strings.
+hex_0x="0x"
+hex_zeros="00000000"
+hex_ones="ffffffff"
+hex_digits="0123456789abcdef"
+hex_pattern="deadbeef"
+hex_short="aabbccdd"

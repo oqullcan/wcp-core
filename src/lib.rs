@@ -211,14 +211,13 @@ mod tests {
     }
 
     fn is_known(id: u8) -> bool {
-        if id == Suite::MlKem768.id() {
-            return true;
-        }
+        #[allow(unused_mut)]
+        let mut known = id == Suite::MlKem768.id();
         #[cfg(feature = "hybrid-inout")]
-        if id == crate::hybrid::SUITE {
-            return true;
+        {
+            known |= id == crate::hybrid::SUITE;
         }
-        false
+        known
     }
 
     #[test]

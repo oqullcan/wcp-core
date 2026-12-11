@@ -81,7 +81,10 @@ file.
 - `INFO` hex info string
 - `ENV` full suite-2 envelope hex
 
-`tests/vector_schema.rs` checks the fields, lengths and envelope headers.
+`tests/vector_schema.rs` checks the fields, lengths and envelope headers. it
+also enumerates `tests/data/*.txt` at runtime and fails on any file that is
+neither consumed by a known check nor explicitly listed as unhandled, so a new
+vector file cannot be silently ignored.
 
 ## negative vector schema
 
@@ -92,28 +95,46 @@ case (`tests/corpus.rs`). one group per case, `key=value` lines, values hex,
 
 - `format` file metadata, required exactly once, value must be `1`
 - `case` case name, unique in the file; starts a new group
+- `mode` optional `base` (default), `psk` or `hybrid`; picks the open api
 - `bytes` full envelope bytes; may be empty for the empty-input case
-- `sk` optional 64-byte suite-1 private seed; defaults to the seed in `env.txt`
+- `sk` private seed: 64-byte suite-1 seed for `base`/`psk`, 32-byte hybrid seed
+  for `hybrid`; `base` defaults to the seed in `env.txt`
+- `psk` 32-byte psk key, required for `mode=psk`
+- `psk_id` non-empty psk id, required for `mode=psk`
 - `info` optional info string; defaults to empty
 - `aad` optional associated data; defaults to empty
 - `expect` one of `bad_version`, `bad_suite`, `bad_length`, `crypto`, `ok`
+- `payload` optional sha-256 of the released plaintext (see below)
+- `armor` optional `yes`: `bytes` is the hex of an armored envelope
+- `file_key` optional hex marker asserted to appear in the plaintext of `ok` cases
 
 a missing or unknown `format`, duplicate keys of known keys within a group, and
 duplicate case names are errors. unknown keys are ignored for forward
-compatibility; a malformed line is still an error. for `bad_version`,
-`bad_suite` and `bad_length` the driver asserts that `Envelope::parse`, `open`
-and `open_inout` all return that exact error. for
-`crypto` it asserts that the envelope parses, `open` and `open_inout` both fail
-with `crypto`, and `open_inout` leaves its output zeroed. for `ok` it asserts a
-successful open on both paths. whenever parsing succeeds, `metadata` is checked
-against the parsed envelope and `Envelope::encode` must reproduce the input.
+compatibility; a malformed line is still an error.
+
+with `armor=yes`, `bytes` is hex of the armor text; the driver dearmors it
+first and runs every check on the decoded envelope. armor cases are skipped
+when the `armor` feature is off.
+
+for `bad_version`, `bad_suite` and `bad_length` the driver asserts that
+`Envelope::parse` and the mode's open api all return that exact error:
+`open`/`open_inout` for `base`, `open_psk`/`open_psk_owned` for `psk`, and
+`hybrid::open`/`hybrid::open_inout` for `hybrid`. there is no public psk inout
+api; `open_psk`, `open_psk_exact` and `open_psk_owned` are the psk surfaces.
+for `crypto` it asserts that the envelope parses and the mode's open apis fail
+with `crypto`; `base` and `hybrid` inout also leave their output zeroed. for
+`ok` it asserts a successful open on every path. whenever parsing succeeds,
+`metadata` is checked against the parsed envelope and `Envelope::encode` must
+reproduce the input. `file_key`, when present, is only checked for `ok` cases.
 
 `cross_suite` is skipped when `hybrid-inout` is enabled: suite 2 then parses,
-and the case only pins the default-build rejection.
+and the case only pins the default-build rejection. `mode=hybrid` cases are
+skipped unless `hybrid-inout` is enabled.
 
 ## payload digest
 
 `payload=<sha256 hex>` is asserted by `tests/corpus.rs` when present: for `ok`
-cases it is the sha-256 of the plaintext returned by `open`, and for `crypto`
-failures it is the sha-256 of the zeroized output buffer. it uses `sha2` as a
-dev-dependency only.
+cases it is the sha-256 of the plaintext returned by the mode's open api, and
+for `base` `crypto` failures it is the sha-256 of the zeroized output buffer.
+`psk` has no observable inout buffer, so psk `crypto` cases carry no `payload`.
+it uses `sha2` as a dev-dependency only.
