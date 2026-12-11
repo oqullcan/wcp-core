@@ -2,6 +2,13 @@
 
 ## unreleased
 
+- add the metadata size fields, `Metadata::suite_name` and
+  `open_exact`/`open_psk_exact`.
+- add `text::abbreviate` and cap the text key length.
+- bound the armor line scan and add independent armor tests.
+- document non-malleability, unlinkability, key management and
+  troubleshooting.
+- pin the toolchain and stop persisting checkout credentials.
 - add the `text` feature: bech32 key encoding (`wcp1...`,
   `WCP-SECRET-KEY-1...`) with buffer variants.
 - add the `armor` feature: pem-like envelope armor with no-alloc buffer

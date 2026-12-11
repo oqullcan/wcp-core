@@ -9,6 +9,15 @@ post-quantum sealed envelopes for rust.
 small, embeddable library. no runtime, no i/o, no global state. bring your own
 rng and buffers; call `seal` and `open` on byte slices.
 
+## quickstart
+
+```sh
+cargo add wcp-core
+```
+
+the [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md) is the
+normative wire format and threat model.
+
 ## why
 
 | property | value |
@@ -21,6 +30,16 @@ rng and buffers; call `seal` and `open` on byte slices.
 | hybrid | optional, non-default feature |
 
 additive features, strict parsing, typed errors, zeroize on drop, no unsafe.
+
+the default path uses no classical asymmetric crypto (no rsa, ecc, ed25519 or
+x25519). the hybrid suite is transitional only and must be requested
+explicitly.
+
+an envelope is aead-bound: any change to the header, `enc`, `ct` or tag is
+rejected at `open`.
+
+without the private key, an envelope reveals only version, suite and length,
+not which recipient key it was sealed to; there is no recipient identifier.
 
 ## performance
 
@@ -84,6 +103,11 @@ keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`
 (64 recommended for suite 1, 32 for suite 2), or rebuilt from a seed with
 `KeyPair::from_seed`. private seeds are zeroized on drop.
 
+## key management
+
+there is no global keyring. use a dedicated key per task or context, and pass
+keys explicitly to `seal` and `open`.
+
 ## psk mode
 
 `seal_psk` and `open_psk` add a pre-shared key on top of the pq kem. the mode
@@ -102,7 +126,8 @@ and do not rely on `Debug` to hide the whole value.
 with `--features hybrid`, suite `0x02` is available under `hybrid`: x-wing
 (x25519 + ml-kem-768, draft-06). it is a non-default transitional option for
 interop; the default path stays pure ml-kem. `hybrid-inout` enables the same
-suite without `alloc`.
+suite without `alloc`. pq and classical keys cannot be mixed: use one suite
+per deployment and per envelope.
 
 - base: `hybrid::seal`, `hybrid::seal_with_rng`, `hybrid::open`, `hybrid::export`
 - psk: `hybrid::seal_psk`, `hybrid::seal_psk_with_rng`, `hybrid::open_psk`,
@@ -132,6 +157,11 @@ the key's own structural validation, all checked after the checksum. the
 canonical case is required: lowercase public keys, uppercase secret keys;
 any other case, mixed or uniform, is rejected.
 
+key prefixes, elided with `[...]` when long:
+
+- `wcp1...` - public key (lowercase)
+- `WCP-SECRET-KEY-1...` - secret key (uppercase)
+
 ## armor
 
 with `--features armor`, `armor_into` / `dearmor_into` wrap an envelope in a
@@ -152,7 +182,8 @@ the default `std` features do not build for `wasm32-unknown-unknown`.
 
 ## wire format
 
-see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md).
+see [spec](https://github.com/oqullcan/wcp-core/blob/main/SPEC.md), which is
+normative.
 
 ## features
 
@@ -243,6 +274,17 @@ factor maps to `Psk`.
 
 post-quantum confidentiality and integrity only. no anonymity claim. see the
 [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).
+
+## troubleshooting
+
+- powershell/utf-16 mangling: windows powershell `>` redirection and some
+  cmdlets write utf-16 with a bom, and piped text may be re-encoded. the
+  parsers expect utf-8, so keys or armor fail as `bad key` / `bad armor`.
+  detect a bom (`ff fe`, `ef bb bf`) or interleaved nul bytes, then re-encode
+  to utf-8 without a bom (`Set-Content -Encoding utf8NoBOM`, or
+  `iconv -f utf-16 -t utf-8`).
+- crlf-mangled input: editors and file transfers add `\r\n`. text keys are
+  line-oriented, so strip the `\r` (`dos2unix`, or `tr -d '\r'`) first.
 
 ## host responsibilities
 

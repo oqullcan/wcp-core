@@ -126,13 +126,13 @@ pub fn dearmor_into(text: &[u8], out: &mut [u8]) -> Result<usize, Error> {
 
 fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
     let mut rest = text;
-    let first = next_line(&mut rest).ok_or(Error::BadArmor)?;
+    let first = next_line(&mut rest)?.ok_or(Error::BadArmor)?;
     if first != BEGIN {
         return Err(Error::BadArmor);
     }
 
     let mut ended = false;
-    while let Some(line) = next_line(&mut rest) {
+    while let Some(line) = next_line(&mut rest)? {
         if line == END {
             ended = true;
             break;
@@ -143,7 +143,7 @@ fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
         // a short line can only be the last data line
         if line.len() < LINE {
             let mut peek = rest;
-            if next_line(&mut peek) != Some(END) {
+            if next_line(&mut peek) != Ok(Some(END)) {
                 return Err(Error::BadArmor);
             }
         }
@@ -234,20 +234,29 @@ fn encode_quad(chunk: &[u8]) -> [u8; 4] {
     q
 }
 
-// next line, crlf normalized, none when the input is exhausted
-fn next_line<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+// next line, crlf normalized, none when the input is exhausted.
+//
+// at most LINE + 2 bytes are scanned (64 columns plus a possible cr and the
+// newline), so a hostile overlong line costs bounded work. on that error `rest`
+// is advanced by the scanned prefix, keeping the consumed length observable.
+fn next_line<'a>(rest: &mut &'a [u8]) -> Result<Option<&'a [u8]>, Error> {
     let all = *rest;
     if all.is_empty() {
-        return None;
+        return Ok(None);
     }
-    match all.iter().position(|&b| b == b'\n') {
+    let scan = &all[..all.len().min(LINE + 2)];
+    match scan.iter().position(|&b| b == b'\n') {
         Some(i) => {
             let mut line = &all[..i];
             *rest = &all[i + 1..];
             if line.last() == Some(&b'\r') {
                 line = &line[..line.len() - 1];
             }
-            Some(line)
+            Ok(Some(line))
+        }
+        None if all.len() > LINE + 2 => {
+            *rest = &all[LINE + 2..];
+            Err(Error::BadArmor)
         }
         None => {
             *rest = &[];
@@ -256,7 +265,7 @@ fn next_line<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
             if line.last() == Some(&b'\r') {
                 line = &line[..line.len() - 1];
             }
-            Some(line)
+            Ok(Some(line))
         }
     }
 }
@@ -437,6 +446,27 @@ mod tests {
     fn sizing_helpers_saturate() {
         assert_eq!(armor_len(usize::MAX), usize::MAX);
         assert_eq!(max_decoded_len(usize::MAX), usize::MAX / 4 * 3 + 3);
+    }
+
+    #[test]
+    fn next_line_scan_is_bounded() {
+        // a 1 mib line is rejected after LINE + 2 bytes: the rest slice is the
+        // counter, so it must shrink by exactly that window, not the whole line.
+        static INPUT: [u8; 1 << 20] = [b'A'; 1 << 20];
+        let mut rest: &[u8] = &INPUT;
+        assert_eq!(next_line(&mut rest), Err(Error::BadArmor));
+        assert_eq!(rest.len(), INPUT.len() - (LINE + 2));
+    }
+
+    #[test]
+    fn next_line_accepts_64_columns_with_cr() {
+        // 64 columns plus a cr is the longest valid line.
+        let mut input = [b'A'; LINE + 2];
+        input[LINE] = b'\r';
+        input[LINE + 1] = b'\n';
+        let mut rest = input.as_slice();
+        assert_eq!(next_line(&mut rest), Ok(Some(&input[..LINE])));
+        assert!(rest.is_empty());
     }
 
     #[test]

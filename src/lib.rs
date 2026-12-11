@@ -55,7 +55,8 @@ pub use env::{
 #[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub use env::{
     Psk, export_authenticated, export_psk, export_psk_authenticated, info, open, open_capped,
-    open_owned, open_psk, open_psk_capped, open_psk_owned, seal_psk_with_rng, seal_with_rng,
+    open_exact, open_owned, open_psk, open_psk_capped, open_psk_exact, open_psk_owned,
+    seal_psk_with_rng, seal_with_rng,
 };
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]

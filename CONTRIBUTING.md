@@ -3,6 +3,12 @@
 wcp-core is an embeddable post-quantum sealed-envelope library for rust: pure
 byte-slice apis, no runtime, no i/o, no global state.
 
+## scope
+
+keep it small, simple and config-free. the library does no i/o, starts no
+runtime and keeps no global state; callers bring the rng, buffers, keys and
+custody.
+
 ## build and test
 
 ```sh
@@ -49,6 +55,17 @@ pull request without a matching changelog entry.
 
 do not open public issues for vulnerabilities. see `SECURITY.md` for the private
 reporting process.
+
+## issues
+
+- open an issue for a bug or a small proposal with the crate version, a
+  minimal reproducer and the expected result.
+- report vulnerabilities privately per `SECURITY.md`, never in a public issue.
+
+## strings
+
+user-facing strings (error messages, printed output) are lowercase english
+with no trailing period.
 
 ## property tests
 

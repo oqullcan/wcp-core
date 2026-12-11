@@ -5,9 +5,9 @@ mod support;
 
 use support::rng::Fixed;
 use wcp_core::{
-    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, SUITE, TAG_LEN, VERSION,
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, Psk, SUITE, TAG_LEN, VERSION,
     env::{open_inout_slice, seal_inout_slice},
-    info, open_inout, seal,
+    info, open_exact, open_inout, open_psk_exact, seal, seal_psk,
 };
 
 #[test]
@@ -21,17 +21,27 @@ fn base_metadata() {
 
     assert_eq!(meta.version, VERSION);
     assert_eq!(meta.suite, SUITE);
+    assert_eq!(meta.header_len, HEADER_LEN);
     assert_eq!(meta.enc_len, ENC_LEN);
     assert_eq!(meta.ct_len, pt.len() + TAG_LEN);
+    assert_eq!(meta.ciphertext_len, meta.ct_len);
     assert_eq!(meta.payload_len, pt.len());
     assert_eq!(meta.overhead, HEADER_LEN + ENC_LEN + TAG_LEN);
     assert_eq!(meta.total, HEADER_LEN + ENC_LEN + pt.len() + TAG_LEN);
     assert_eq!(meta.total, bytes.len());
+    assert_eq!(meta.min_padding, 0);
+    assert_eq!(meta.max_padding, 0);
 
     // the documented formulas hold for every field.
     assert_eq!(meta.payload_len, meta.ct_len - TAG_LEN);
     assert_eq!(meta.overhead, HEADER_LEN + meta.enc_len + TAG_LEN);
     assert_eq!(meta.total, HEADER_LEN + meta.enc_len + meta.ct_len);
+    assert_eq!(
+        meta.header_len + meta.enc_len + meta.ciphertext_len,
+        meta.total
+    );
+    assert_eq!(meta.overhead + meta.payload_len, meta.total);
+    assert_eq!(meta.suite_name(), "mlkem768");
 }
 
 #[cfg(feature = "hybrid")]
@@ -51,12 +61,21 @@ fn hybrid_metadata() {
 
     assert_eq!(meta.version, VERSION);
     assert_eq!(meta.suite, HYBRID_SUITE);
+    assert_eq!(meta.header_len, HEADER_LEN);
     assert_eq!(meta.enc_len, HYBRID_ENC_LEN);
     assert_eq!(meta.ct_len, pt.len() + TAG_LEN);
+    assert_eq!(meta.ciphertext_len, meta.ct_len);
     assert_eq!(meta.payload_len, pt.len());
     assert_eq!(meta.overhead, HEADER_LEN + HYBRID_ENC_LEN + TAG_LEN);
     assert_eq!(meta.total, HEADER_LEN + HYBRID_ENC_LEN + pt.len() + TAG_LEN);
     assert_eq!(meta.total, bytes.len());
+    assert_eq!(meta.min_padding, 0);
+    assert_eq!(meta.max_padding, 0);
+    assert_eq!(meta.suite_name(), "xwing");
+    assert_eq!(
+        meta.header_len + meta.enc_len + meta.ciphertext_len,
+        meta.total
+    );
 }
 
 #[test]
@@ -145,5 +164,63 @@ fn tampered_tag_slice_err() {
     assert_eq!(
         open_inout_slice(&inf, keys.private(), &tampered, b"", &mut aad_buf, &mut out),
         Err(Error::Crypto)
+    );
+}
+
+#[test]
+fn open_exact_accepts_only_the_exact_size() {
+    let keys = KeyPair::from_ikm(&[0x88; 32]).unwrap();
+    let inf = info(b"app", b"exact").unwrap();
+    let bytes = seal(&inf, keys.public(), b"payload", b"").unwrap();
+
+    assert_eq!(
+        open_exact(&inf, keys.private(), &bytes, b"", 7).unwrap(),
+        b"payload"
+    );
+    // one short and one long are both rejected with the same error.
+    assert_eq!(
+        open_exact(&inf, keys.private(), &bytes, b"", 6),
+        Err(Error::BadLength)
+    );
+    assert_eq!(
+        open_exact(&inf, keys.private(), &bytes, b"", 8),
+        Err(Error::BadLength)
+    );
+}
+
+#[test]
+fn open_exact_empty_payload() {
+    let keys = KeyPair::from_ikm(&[0x99; 32]).unwrap();
+    let inf = info(b"app", b"empty").unwrap();
+    let bytes = seal(&inf, keys.public(), b"", b"").unwrap();
+
+    assert_eq!(
+        open_exact(&inf, keys.private(), &bytes, b"", 0).unwrap(),
+        b""
+    );
+    assert_eq!(
+        open_exact(&inf, keys.private(), &bytes, b"", 1),
+        Err(Error::BadLength)
+    );
+}
+
+#[test]
+fn open_psk_exact_accepts_only_the_exact_size() {
+    let keys = KeyPair::from_ikm(&[0xaa; 32]).unwrap();
+    let psk = Psk::new(&[0xbb; 32], b"device-1").unwrap();
+    let inf = info(b"app", b"psk-exact").unwrap();
+    let bytes = seal_psk(&inf, keys.public(), &psk, b"secret", b"").unwrap();
+
+    assert_eq!(
+        open_psk_exact(&inf, keys.private(), &psk, &bytes, b"", 6).unwrap(),
+        b"secret"
+    );
+    assert_eq!(
+        open_psk_exact(&inf, keys.private(), &psk, &bytes, b"", 5),
+        Err(Error::BadLength)
+    );
+    assert_eq!(
+        open_psk_exact(&inf, keys.private(), &psk, &bytes, b"", 7),
+        Err(Error::BadLength)
     );
 }

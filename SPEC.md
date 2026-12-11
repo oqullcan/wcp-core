@@ -64,6 +64,9 @@ with padding). see `src/text.rs` and `src/armor.rs` for the exact encoders.
 other versions and suites are rejected. a caller can only open the suites it
 has enabled; the default build rejects suite `0x02` with `bad suite`.
 
+pq and classical keys cannot be mixed: use one suite per deployment and per
+envelope.
+
 ## parsing
 
 a decoder processes bytes in this order and MUST reject, never truncate:
@@ -162,6 +165,10 @@ checked.
 - suite 2 private key: 32-byte seed, zeroized on drop.
 
 lengths are checked before parsing. malformed keys return `bad key`.
+
+text prefixes: `wcp1...` (public) and `WCP-SECRET-KEY-1...` (secret).
+documentation elides long keys as `wcp1[...]` / `WCP-SECRET-KEY-1[...]`; the
+`[...]` is not part of a valid key.
 
 only the seed is stored. `open` and `export` expand it into the full private
 key on every call and drop the expansion afterwards. this costs about 70 µs
@@ -331,6 +338,12 @@ the sender. traffic analysis and replay handling belong to the caller.
 no forward secrecy: compromise of the recipient private seed decrypts every
 previously recorded envelope for that key.
 
+integrity is aead-bound and non-malleable: any change to the header, `enc`, `ct`
+or tag is rejected at `open`.
+
+without the private key an envelope reveals only version, suite and length,
+not which recipient key it was sealed to; there is no recipient identifier.
+
 ## security considerations
 
 `SECURITY.md` is normative for the security policy; this section records the
@@ -365,6 +378,18 @@ properties an implementation must preserve.
 - draft dependency: hpke-pq and x-wing are drafts. their wire format may
   change, and interop requires the same draft and kem on both ends. before 1.0
   a version or suite change may drop old envelopes in any minor release.
+- ml-kem implicit rejection: decapsulation never fails at setup. with a wrong
+  private key ml-kem returns a pseudorandom shared secret, so the error
+  surfaces only at `open` when the aead tag check fails, as `crypto`. do not
+  expect a key-check error at setup.
+- multi-key aead: any key may be tried and the aead decides. `open` merges
+  wrong key, bad tag, wrong aad and tampering into one `crypto` so it is not a
+  key- or decryption oracle. the exact-size caps (`enc_len` by suite, 16-byte
+  tag, 2-byte header) reject malformed input before crypto, which bounds the
+  work and keeps length checks from leaking which check failed.
+- suite `0x02` includes x25519: x-wing is x25519 + ml-kem-768, so the suite
+  carries a classical component even though the kem as a whole is
+  post-quantum. treat it as transitional interop only.
 
 ## what an observer sees
 

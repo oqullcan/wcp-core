@@ -17,7 +17,8 @@
 //! decoding is strict: case must be canonical and uniform (lowercase for a
 //! public key, uppercase for a secret key), the separator is the last `1`,
 //! the checksum must be the bech32 (not bech32m) one, and the prefix,
-//! version, suite and length must all match exactly.
+//! version, suite and length must all match exactly. a key line longer than
+//! 4096 bytes is rejected as `bad length` before decoding.
 
 use alloc::string::String;
 use zeroize::{Zeroize, Zeroizing};
@@ -48,6 +49,45 @@ const BECH32_CONST: u32 = 1;
 /// bech32m checksum constant, used only by the primitive tests.
 #[cfg(test)]
 const BECH32M_CONST: u32 = 0x2bc8_30a3;
+
+/// longest key text accepted by decoding.
+///
+/// a key line is a few kib at most. this bounds the work done before any
+/// field is checked.
+const MAX_TEXT_LEN: usize = 4096;
+
+/// abbreviation threshold, in characters.
+const ABBREVIATE_MAX: usize = 60;
+
+/// leading characters kept when abbreviating.
+const ABBREVIATE_HEAD: usize = 40;
+
+/// trailing characters kept when abbreviating.
+const ABBREVIATE_TAIL: usize = 10;
+
+/// write `value` to `out`, eliding its middle when it is longer than 60
+/// characters.
+///
+/// keeps 40 leading and 10 trailing characters with `[...]` in between, for
+/// showing long key material. works on `char` boundaries, never byte offsets,
+/// so multi-byte text is never split. short values are written unchanged.
+pub fn abbreviate(value: &str, out: &mut impl core::fmt::Write) -> core::fmt::Result {
+    if value.chars().count() <= ABBREVIATE_MAX {
+        return out.write_str(value);
+    }
+    let head_end = value
+        .char_indices()
+        .nth(ABBREVIATE_HEAD)
+        .map_or(value.len(), |(i, _)| i);
+    let tail_start = value
+        .char_indices()
+        .rev()
+        .nth(ABBREVIATE_TAIL - 1)
+        .map_or(0, |(i, _)| i);
+    out.write_str(&value[..head_end])?;
+    out.write_str("[...]")?;
+    out.write_str(&value[tail_start..])
+}
 
 /// key kind, selects the expected raw length and text case.
 #[derive(Clone, Copy)]
@@ -222,6 +262,9 @@ fn encode_into(hrp: &str, payload: &[u8], upper: bool, out: &mut [u8]) -> Result
 
 /// decode text into `out`, checking every field before writing key bytes.
 fn decode(text: &str, hrp: &str, kind: Kind, expected: usize, out: &mut [u8]) -> Result<(), Error> {
+    if text.len() > MAX_TEXT_LEN {
+        return Err(Error::BadLength);
+    }
     if out.len() < expected {
         return Err(Error::BadLength);
     }
@@ -319,7 +362,9 @@ macro_rules! key_text {
 
             /// decode a key from text.
             ///
-            /// the key bytes are validated by the key type's byte parser.
+            /// text longer than 4096 bytes is rejected as `bad length` before
+            /// decoding. the key bytes are validated by the key type's byte
+            /// parser.
             pub fn from_text(text: &str) -> Result<Self, Error> {
                 let mut key = [0u8; $len];
                 let parsed = decode(text, $hrp, $kind, $len, &mut key)
@@ -332,6 +377,7 @@ macro_rules! key_text {
             ///
             /// writes the raw key bytes (the public key, or the private seed)
             /// and returns their length. `out` must be at least that long.
+            /// text longer than 4096 bytes is rejected as `bad length`.
             /// unlike [`from_text`](Self::from_text) this does not run the
             /// key's own validation; the caller owns the bytes, and should
             /// zeroize a seed.
@@ -474,6 +520,16 @@ mod tests {
         }
     }
 
+    // bip-173's 91-character vector is rejected only for exceeding the
+    // 90-character limit (bitcoin/bips issue 453), not for a bad checksum.
+    // the primitive has no limit: a pq key needs about 1900 characters.
+    #[test]
+    fn bip173_long_vector() {
+        let s = "an84characterslonghumanreadablepartthatcontainsthenumber1andtheexcludedcharactersbio1569pvx";
+        assert_eq!(s.len(), 91);
+        assert_eq!(constant(s), Some(BECH32_CONST));
+    }
+
     // the primitive keeps working far past the 90-character limit.
     #[test]
     fn long_payload_roundtrip() {
@@ -487,6 +543,72 @@ mod tests {
         let n = convert(&data[..data.len() - 6], 0, &mut out).unwrap();
         assert_eq!(n, payload.len());
         assert_eq!(out, payload);
+    }
+
+    // short values are written unchanged, including exactly 60 characters.
+    #[test]
+    fn abbreviate_short_is_unchanged() {
+        for value in ["", "wcp1", &"a".repeat(ABBREVIATE_MAX)] {
+            let mut out = String::new();
+            abbreviate(value, &mut out).unwrap();
+            assert_eq!(out, value);
+        }
+    }
+
+    // one character over the threshold keeps 40 leading and 10 trailing.
+    #[test]
+    fn abbreviate_long_keeps_ends() {
+        let value = "a".repeat(ABBREVIATE_MAX + 1);
+        let mut out = String::new();
+        abbreviate(&value, &mut out).unwrap();
+        assert_eq!(
+            out,
+            format!(
+                "{}[...]{}",
+                "a".repeat(ABBREVIATE_HEAD),
+                "a".repeat(ABBREVIATE_TAIL)
+            )
+        );
+        assert_eq!(out.chars().count(), ABBREVIATE_HEAD + 5 + ABBREVIATE_TAIL);
+    }
+
+    // multi-byte characters are kept whole, never split at a byte offset.
+    #[test]
+    fn abbreviate_respects_char_boundaries() {
+        let value = "é".repeat(100);
+        let mut out = String::new();
+        abbreviate(&value, &mut out).unwrap();
+        assert_eq!(
+            out,
+            format!(
+                "{}[...]{}",
+                "é".repeat(ABBREVIATE_HEAD),
+                "é".repeat(ABBREVIATE_TAIL)
+            )
+        );
+
+        // the 40th character is two bytes wide.
+        let value = format!("{}{}", "a".repeat(ABBREVIATE_HEAD - 1), "é".repeat(30));
+        let mut out = String::new();
+        abbreviate(&value, &mut out).unwrap();
+        assert!(out.starts_with(&format!("{}é", "a".repeat(ABBREVIATE_HEAD - 1))));
+    }
+
+    // a real post-quantum public key is about 1900 characters.
+    #[test]
+    fn abbreviate_full_pq_key() {
+        let text = crate::KeyPair::from_ikm(&[0x42; 32])
+            .unwrap()
+            .public()
+            .to_text();
+        assert!(text.chars().count() > 1800);
+
+        let mut out = String::new();
+        abbreviate(&text, &mut out).unwrap();
+        assert_eq!(out.chars().count(), ABBREVIATE_HEAD + 5 + ABBREVIATE_TAIL);
+        assert!(out.starts_with(&text[..ABBREVIATE_HEAD]));
+        assert!(out.ends_with(&text[text.len() - ABBREVIATE_TAIL..]));
+        assert!(out.contains("[...]"));
     }
 
     // strict padding: incomplete groups must be short and zero.

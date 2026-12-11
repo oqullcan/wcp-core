@@ -120,11 +120,15 @@ impl<'a> Envelope<'a> {
         Metadata {
             version: self.version,
             suite: self.suite,
+            header_len: HEADER_LEN,
             enc_len,
             ct_len,
+            ciphertext_len: ct_len,
             payload_len: ct_len.saturating_sub(TAG_LEN),
             overhead: HEADER_LEN + enc_len + TAG_LEN,
             total: HEADER_LEN + enc_len + ct_len,
+            min_padding: 0,
+            max_padding: 0,
         }
     }
 
@@ -220,19 +224,70 @@ pub struct Metadata {
     pub version: u8,
     /// suite id.
     pub suite: u8,
+    /// header length, always [`HEADER_LEN`].
+    pub header_len: usize,
     /// encapsulated key length.
     pub enc_len: usize,
     /// ciphertext length, including the aead tag.
     pub ct_len: usize,
+    /// ciphertext length, including the aead tag.
+    ///
+    /// same value as [`ct_len`](Self::ct_len); kept as a clear name next to
+    /// [`header_len`](Self::header_len) and [`enc_len`](Self::enc_len).
+    pub ciphertext_len: usize,
     /// plaintext length, assuming the envelope decrypts.
     pub payload_len: usize,
     /// bytes added to the payload: header, encapsulated key and tag.
     pub overhead: usize,
     /// total envelope length.
     pub total: usize,
+    /// minimum padding in bytes.
+    ///
+    /// padding is not implemented: this is always `0` today. the field is
+    /// reserved so adding padding later is not a breaking change.
+    pub min_padding: usize,
+    /// maximum padding in bytes.
+    ///
+    /// padding is not implemented: this is always `0` today. the field is
+    /// reserved so adding padding later is not a breaking change.
+    pub max_padding: usize,
 }
 
+// suite 2 is x-wing. the id is local so the name is stable in builds without
+// the hybrid feature.
+const XWING_SUITE: u8 = 2;
+#[cfg(feature = "hybrid-inout")]
+const _: () = assert!(XWING_SUITE == crate::hybrid::SUITE);
+
 impl Metadata {
+    /// stable suite name.
+    ///
+    /// `"mlkem768"` for suite `0x01`, `"xwing"` for suite `0x02` and
+    /// `"unknown"` for any other id. the name depends only on the id, not on
+    /// which suites this build has compiled in.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// let meta = Envelope::parse(&bytes).unwrap().metadata();
+    /// assert_eq!(meta.suite_name(), "mlkem768");
+    /// # }
+    /// ```
+    pub fn suite_name(&self) -> &'static str {
+        match self.suite {
+            crate::SUITE => "mlkem768",
+            XWING_SUITE => "xwing",
+            _ => "unknown",
+        }
+    }
+
     /// whether the payload and the whole envelope fit within `max`.
     ///
     /// true when both [`payload_len`](Self::payload_len) and
@@ -1012,6 +1067,45 @@ pub fn open_capped(
     open_with_limit(info, sk, bytes, aad, max)
 }
 
+/// open an envelope, requiring an exact plaintext length.
+///
+/// same as [`open`], but the envelope is rejected with [`Error::BadLength`]
+/// before any allocation or crypto unless its implied plaintext length
+/// (`ct.len() - TAG_LEN`) is exactly `size`. a shorter or a longer envelope is
+/// rejected the same way; this is an exact-size check, not a cap, so
+/// [`Error::TooLarge`] is never returned.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Error, KeyPair, info, open_exact, seal};
+///
+/// let keys = KeyPair::generate();
+/// let ctx = info(b"app", b"ctx").unwrap();
+/// let env = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+/// assert_eq!(open_exact(&ctx, keys.private(), &env, b"", 7).unwrap(), b"payload");
+/// assert_eq!(open_exact(&ctx, keys.private(), &env, b"", 6), Err(Error::BadLength));
+/// assert_eq!(open_exact(&ctx, keys.private(), &env, b"", 8), Err(Error::BadLength));
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn open_exact(
+    info: &[u8],
+    sk: &PrivateKey,
+    bytes: &[u8],
+    aad: &[u8],
+    size: usize,
+) -> Result<Vec<u8>, Error> {
+    let env = Envelope::parse(bytes)?;
+    if env.metadata().payload_len != size {
+        return Err(Error::BadLength);
+    }
+    open_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, &env, aad)
+}
+
 /// open an envelope into a plaintext buffer that wipes itself on drop.
 ///
 /// wraps [`open`]; the plaintext is zeroized when the returned value is
@@ -1267,6 +1361,48 @@ pub fn open_psk_capped(
     max: usize,
 ) -> Result<Vec<u8>, Error> {
     open_psk_with_limit(info, sk, psk, bytes, aad, max)
+}
+
+/// open a psk envelope, requiring an exact plaintext length.
+///
+/// same as [`open_psk`], but the envelope is rejected with [`Error::BadLength`]
+/// before any allocation or crypto unless its implied plaintext length
+/// (`ct.len() - TAG_LEN`) is exactly `size`. a shorter or a longer envelope is
+/// rejected the same way; this is an exact-size check, not a cap.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "std")]
+/// # {
+/// use wcp_core::{Error, KeyPair, Psk, info, open_psk_exact, seal_psk};
+///
+/// let keys = KeyPair::generate();
+/// let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+/// let ctx = info(b"app", b"psk").unwrap();
+/// let env = seal_psk(&ctx, keys.public(), &psk, b"payload", b"").unwrap();
+/// assert_eq!(open_psk_exact(&ctx, keys.private(), &psk, &env, b"", 7).unwrap(), b"payload");
+/// assert_eq!(
+///     open_psk_exact(&ctx, keys.private(), &psk, &env, b"", 6),
+///     Err(Error::BadLength),
+/// );
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn open_psk_exact(
+    info: &[u8],
+    sk: &PrivateKey,
+    psk: &Psk<'_>,
+    bytes: &[u8],
+    aad: &[u8],
+    size: usize,
+) -> Result<Vec<u8>, Error> {
+    let env = Envelope::parse(bytes)?;
+    if env.metadata().payload_len != size {
+        return Err(Error::BadLength);
+    }
+    open_psk_base::<Kem>(Suite::MlKem768, info, &sk.hpke()?, psk, &env, aad)
 }
 
 /// open a psk envelope into a plaintext buffer that wipes itself on drop.

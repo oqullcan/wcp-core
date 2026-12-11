@@ -183,11 +183,70 @@ fn non_ascii_is_rejected_without_panic() {
     let cases = [
         "\u{212a}".to_string(),
         "AA3100AC\u{212a}".to_string(),
+        "AA3100AC\u{212A}".to_string(),
+        "AA3100AC\u{212A}qqqqqq".to_string(),
         format!("{}\u{ff11}{}", &text[..10], &text[10..]),
     ];
     for case in cases {
         assert_bad_key_no_panic(&case);
     }
+}
+
+// a key line is a few kib at most; longer input is rejected before decoding.
+#[test]
+fn oversized_text_is_rejected_before_decoding() {
+    let text = keys().public().to_text();
+
+    // at the cap but with a broken checksum: still a key error.
+    let mut within = text.clone();
+    within.push_str(&"q".repeat(4096 - within.len()));
+    assert_eq!(within.len(), 4096);
+    assert_eq!(PublicKey::from_text(&within), Err(Error::BadKey));
+
+    // one byte over the cap: bad length, before any bech32 work.
+    let over = format!("{within}q");
+    assert_eq!(over.len(), 4097);
+    assert_eq!(PublicKey::from_text(&over), Err(Error::BadLength));
+    let mut raw = [0u8; PUBLIC_LEN];
+    assert_eq!(
+        PublicKey::from_text_into(&over, &mut raw),
+        Err(Error::BadLength)
+    );
+}
+
+// an error must never echo a run of the key text it failed to parse (mirrors
+// age's TestParseErrorsAreNotSecrets).
+#[test]
+fn parse_errors_are_not_secrets() {
+    const RUN: usize = 17;
+    let secret = keys().private().to_text();
+    assert!(secret.len() > RUN);
+
+    let mut mutants = Vec::new();
+    for i in 0..secret.len() {
+        // one changed character.
+        let mut bytes = secret.clone().into_bytes();
+        bytes[i] = if bytes[i] == b'Q' { b'P' } else { b'Q' };
+        mutants.push(String::from_utf8(bytes).unwrap());
+        // truncated.
+        mutants.push(secret[..i].to_string());
+        // trailing junk.
+        mutants.push(format!("{}q", &secret[..i]));
+    }
+
+    let mut errors = 0usize;
+    for mutant in mutants {
+        let Err(err) = PrivateKey::from_text(&mutant) else {
+            continue;
+        };
+        errors += 1;
+        let message = err.to_string();
+        for window in secret.as_bytes().windows(RUN) {
+            let run = std::str::from_utf8(window).unwrap();
+            assert!(!message.contains(run), "error {message:?} leaks {run:?}");
+        }
+    }
+    assert!(errors > 0);
 }
 
 #[cfg(feature = "hybrid-inout")]

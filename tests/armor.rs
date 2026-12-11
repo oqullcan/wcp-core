@@ -6,10 +6,93 @@ use wcp_core::armor::{armor_into, armor_len, dearmor_into, from_armor, max_decod
 const BEGIN: &str = "-----BEGIN WCP ENCRYPTED FILE-----";
 const END: &str = "-----END WCP ENCRYPTED FILE-----";
 
+// test-local base64, written from the rfc 4648 description rather than shared
+// with the crate, so a self-consistent bug in our pair cannot hide.
+const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
 fn sample(len: usize) -> Vec<u8> {
     (0..len)
         .map(|i| (i.wrapping_mul(37).wrapping_add(11) & 0xff) as u8)
         .collect()
+}
+
+fn oracle_val(c: u8) -> u32 {
+    match c {
+        b'A'..=b'Z' => (c - b'A') as u32,
+        b'a'..=b'z' => (c - b'a' + 26) as u32,
+        b'0'..=b'9' => (c - b'0' + 52) as u32,
+        b'+' => 62,
+        b'/' => 63,
+        _ => panic!("not base64: {}", c as char),
+    }
+}
+
+// decode the data lines of an armor block.
+fn oracle_decode(data: &str) -> Vec<u8> {
+    let chars: Vec<u8> = data.bytes().filter(|&c| c != b'\n').collect();
+    assert_eq!(chars.len() % 4, 0, "length is not a multiple of four");
+    let mut out = Vec::new();
+    for quad in chars.chunks(4) {
+        let pad = quad.iter().rev().take_while(|&&c| c == b'=').count();
+        assert!(pad <= 2);
+        let mut n = 0u32;
+        for (i, &c) in quad[..4 - pad].iter().enumerate() {
+            n |= oracle_val(c) << (18 - 6 * i as u32);
+        }
+        out.push((n >> 16) as u8);
+        if pad < 2 {
+            out.push((n >> 8) as u8);
+        }
+        if pad < 1 {
+            out.push(n as u8);
+        }
+    }
+    out
+}
+
+// encode to 64-column data lines, no markers.
+fn oracle_encode(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    for (i, chunk) in bytes.chunks(3).enumerate() {
+        if i > 0 && i % 16 == 0 {
+            out.push('\n');
+        }
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let n = b0 << 16 | b1 << 8 | b2;
+        let mut q = [
+            ALPHABET[((n >> 18) & 63) as usize],
+            ALPHABET[((n >> 12) & 63) as usize],
+            ALPHABET[((n >> 6) & 63) as usize],
+            ALPHABET[(n & 63) as usize],
+        ];
+        match chunk.len() {
+            1 => {
+                q[2] = b'=';
+                q[3] = b'=';
+            }
+            2 => q[3] = b'=',
+            _ => {}
+        }
+        out.push_str(std::str::from_utf8(&q).unwrap());
+    }
+    out
+}
+
+fn data_lines(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.first().copied(), Some(BEGIN));
+    assert_eq!(lines.last().copied(), Some(END));
+    lines[1..lines.len() - 1].join("\n")
+}
+
+fn armor_block(data: &str) -> String {
+    if data.is_empty() {
+        format!("{BEGIN}\n{END}\n")
+    } else {
+        format!("{BEGIN}\n{data}\n{END}\n")
+    }
 }
 
 fn roundtrip(bytes: &[u8]) {
@@ -50,6 +133,24 @@ fn roundtrip_sizes() {
     // keep the larger boundary cases
     for len in [1000, 4096, 65536] {
         roundtrip(&sample(len));
+    }
+}
+
+#[test]
+fn independent_oracle_agrees() {
+    for len in [0, 1, 2, 3, 47, 48, 49, 64, 100, 1000] {
+        let bytes = sample(len);
+        let text = to_armor(&bytes).unwrap();
+        let data = data_lines(&text);
+        // the oracle decodes our text and re-encodes to exactly the same lines
+        assert_eq!(oracle_decode(&data), bytes, "oracle decode len {len}");
+        assert_eq!(oracle_encode(&bytes), data, "oracle encode len {len}");
+        // and our decoder accepts the oracle's independent encoding
+        assert_eq!(
+            from_armor(&armor_block(&data)),
+            Ok(bytes),
+            "our decode of oracle len {len}"
+        );
     }
 }
 
@@ -138,7 +239,7 @@ fn mangled_encodings_are_rejected() {
 #[test]
 fn long_line_is_rejected_without_large_output() {
     // a 1 mib data line fails the 64-column rule before any base64 is decoded,
-    // so an empty output buffer is enough: the work is bounded by the input.
+    // so an empty output buffer is enough.
     let long = "A".repeat(1 << 20);
     let text = format!("{BEGIN}\n{long}\n{END}\n");
     let mut out = [];
@@ -146,6 +247,21 @@ fn long_line_is_rejected_without_large_output() {
         dearmor_into(text.as_bytes(), &mut out),
         Err(Error::BadArmor)
     );
+}
+
+#[test]
+fn overlong_line_is_rejected_before_any_output() {
+    // 64 valid columns followed by 1 mib more on the same line. if the decoder
+    // decoded as it scanned, the sentinel buffer would have been written.
+    // (the bounded scan itself is counted in src/armor.rs::next_line_scan_is_bounded)
+    let long = "A".repeat(1 << 20);
+    let text = format!("{BEGIN}\n{long}\n{END}\n");
+    let mut out = vec![0xAAu8; 48];
+    assert_eq!(
+        dearmor_into(text.as_bytes(), &mut out),
+        Err(Error::BadArmor)
+    );
+    assert!(out.iter().all(|&b| b == 0xAA));
 }
 
 #[test]
@@ -314,4 +430,56 @@ fn out_buffer_too_small() {
     let mut exact = vec![0u8; bytes.len()];
     assert_eq!(dearmor_into(text.as_bytes(), &mut exact), Ok(bytes.len()));
     assert_eq!(exact, bytes);
+}
+
+// armored form of tests/data/env.txt `enc`, produced independently with
+// coreutils base64 (-w 64), not by this crate.
+const FIXED_ARMOR: &str = concat!(
+    "-----BEGIN WCP ENCRYPTED FILE-----\n",
+    "AQH+zUVuOMlg4jCOw3oRUDoM/QqULIavsVxLW0b5KK68SzSlTfCEEo9vSPqK44zn\n",
+    "ZYlTljPUOY5+cQnvV5rBWOp5SJ5aIY5Dz2prxTgnzEopFAZHin+fYfzXB8jfBKy0\n",
+    "9cNUkaENAPAj6d+dikKx2jbmRcm5VCkQnO0t7GH4tg/7G6Fui7aVPJzPZosNGiKV\n",
+    "DZPsPIWDRiC18dbdymzBPL4lpiUS8rGBaiVCL3Jkr9m0Sm31K6k2501nS52Fc+R4\n",
+    "HkwGgXwzKAnh3/isgl6D57Oq5tByKcYc3BM7z2OXEqgP0ixQ8NO/NSDLHKzdWRuZ\n",
+    "/Be3rTjBCjio1zp1CNdAmpqnJM2qhZHBta8LG+JcCNRRt244Rji0S5VKfseD8CZd\n",
+    "L80csLQrno2LHHu3Ay6Qxo+B8NlCtVtDAheXWTb6Q8kQ7pmIG7X/aswv+oQCU/3x\n",
+    "f88mAhj+Mx5OA4ci+FVAGSkYZyd31d6DK9AH3WPD3e9jv4FE1fqHh6XEQBQUZkI2\n",
+    "/Af7nOa4bWVujND954npdaxLfR3XU5xFzlBJcafADc0RLa9UrLNODP0HwX4ohViL\n",
+    "AqBNoAJYAC4ege96cCanDCPD/mHI993XSkahEewgimz0dbMiN0HewVATyslwHgZz\n",
+    "c050NSZoCzSsrwgEFPF4xwm5AfBAKUDYV2bK1vz4uLJbsjHJDg90tDh3G5WGSbAW\n",
+    "+KUsaK3dlW+g8XFTFNqoS65DIVPTpqFX0+dU/HBl3ZtJ2y021Kb53VD4180Qvamz\n",
+    "+JwT1vcRguV50vDjlkwpQBzfbWO61y1q/iuaqHi8QxOREmME64oXbsMC3BlML90L\n",
+    "6MDjhhwciYHLV2yA4nIhbsGeEXO4Y0JWMIPldC9vnPnvdXFiDI35nj/BEksK2y1t\n",
+    "YkH7t6Gr8iafVheMLlVRTdpfQlteGA8iE6a8W1MTnkMPZF/u8qtf3H8qRrG340Ho\n",
+    "9pAe3Zj69j7Uj1uPzVh9icuOdx0+Owmp+j+0fJtsM0TjWaMqfL4S41DbjZzX0b6C\n",
+    "FVAdotGRuZMpMmQGVlylDdP49XdKJR9AQUOhV4yX/KPt/1MxohwHApotx/6Yqx4k\n",
+    "pJGk4vzWSeU0PXtcx7x39bb+iESW69fNkMZMBwBT94ApcbaAU1PPhVBHp4X5Pnk2\n",
+    "GYOt5mzrD3pE6lHSonO+Kua4HX5SUUJW4ASUX+qrwGyXAPgRzPDJSp6mEFdv+42H\n",
+    "Iv/S4/GndVWn8+VtqvmqozM6agXv1rFaRiUzeDretAIaQSfU7HXLia4DyXSIBavc\n",
+    "5fL60XeLT6jflL2bAi3QtdJ3JEcSxgqDIrZhNYIZLGaRtTnCTHTWwFAGZWRbdADQ\n",
+    "OvfsQqzSy3kR0KjQEAgpxaqCgu21y5bR1hYtgpRJn8h6w/ORBA57y+oQ4OBce+Av\n",
+    "gm1bPqHWe7POSGiJiRNi4u1KlhegasWOowoLM5AUgpiD7aASxhhoon0OJ74HJ+x4\n",
+    "uui1nQb7xi6mBQ==\n",
+    "-----END WCP ENCRYPTED FILE-----\n",
+);
+
+fn env_field(key: &str) -> Vec<u8> {
+    include_str!("data/env.txt")
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .find_map(|(name, value)| (name == key).then(|| hex::decode(value).unwrap()))
+        .unwrap_or_else(|| panic!("missing field {key}"))
+}
+
+#[test]
+fn fixed_armored_vector() {
+    // an independent fixed vector: decode the committed armor and open it with
+    // the committed key, so neither our encoder nor our decoder is trusted.
+    let env = env_field("enc");
+    let got = from_armor(FIXED_ARMOR).unwrap();
+    assert_eq!(got, env);
+
+    let sk = wcp_core::PrivateKey::from_seed(&env_field("sk")).unwrap();
+    let pt = wcp_core::open(&env_field("info"), &sk, &got, &env_field("aad")).unwrap();
+    assert_eq!(pt, env_field("pt"));
 }
