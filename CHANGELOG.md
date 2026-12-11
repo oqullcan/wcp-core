@@ -1,5 +1,18 @@
 # changelog
 
+## unreleased
+
+- fix a secret left in the caller buffer when text decoding fails, and
+  zeroize the text decode output on every error path.
+- unify `Psk::new` length errors and document the export buffer contract.
+- make `is_authentication` conservative for `bad_signature` and map hpke
+  errors exhaustively.
+- single-source the x-wing suite id.
+- remove os-rng dependence from proptests and fix the hybrid-inout cfg.
+- drift-check the psk vector and add negative corpus cases (wrong key, wrong
+  aad, appended byte, bad armor, empty plaintext).
+- strengthen the fuzz targets and cache only the target corpus.
+
 ## 0.15.0
 
 migration notes: text key decoding now requires the canonical case

@@ -1,4 +1,7 @@
-use hpke::{Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable};
+use hpke::{
+    Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable,
+    hybrid_array::typenum::Unsigned,
+};
 
 use zeroize::Zeroize;
 
@@ -253,12 +256,6 @@ pub struct Metadata {
     pub max_padding: usize,
 }
 
-// suite 2 is x-wing. the id is local so the name is stable in builds without
-// the hybrid feature.
-const XWING_SUITE: u8 = 2;
-#[cfg(feature = "hybrid-inout")]
-const _: () = assert!(XWING_SUITE == crate::hybrid::SUITE);
-
 impl Metadata {
     /// stable suite name.
     ///
@@ -283,7 +280,7 @@ impl Metadata {
     pub fn suite_name(&self) -> &'static str {
         match self.suite {
             crate::SUITE => "mlkem768",
-            XWING_SUITE => "xwing",
+            crate::XWING_SUITE => "xwing",
             _ => "unknown",
         }
     }
@@ -416,7 +413,6 @@ pub(crate) fn frame(suite: Suite, enc: &[u8], ct: &[u8]) -> Vec<u8> {
 }
 
 fn enc_len<K: KemTrait>() -> usize {
-    use hpke::hybrid_array::typenum::Unsigned;
     <<K::EncappedKey as Serializable>::OutputSize as Unsigned>::USIZE
 }
 
@@ -434,6 +430,10 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
 ) -> Result<usize, Error> {
     check_info(info)?;
     let enc_len = enc_len::<K>();
+    debug_assert_eq!(
+        suite.enc_len(),
+        <<K as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
+    );
     let needed = HEADER_LEN
         .checked_add(enc_len)
         .and_then(|n| n.checked_add(pt.len()))
@@ -486,11 +486,12 @@ fn open_mode_inout_base<K: KemTrait>(
         return Err(Error::BadSuite);
     }
     check_info(info)?;
-    if env.ct().len() < TAG_LEN || out.len() < env.ct().len() - TAG_LEN {
+    let payload_len = env.ct().len().saturating_sub(TAG_LEN);
+    if env.ct().len() < TAG_LEN || out.len() < payload_len {
         return Err(Error::BadLength);
     }
     let full = fill_aad(aad_buf, suite, aad)?;
-    let (body, tag_bytes) = env.ct().split_at(env.ct().len() - TAG_LEN);
+    let (body, tag_bytes) = env.ct().split_at(payload_len);
     let tag = <hpke::aead::AeadTag<Aead> as Deserializable>::from_bytes(tag_bytes)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let mut ctx = hpke::setup_receiver::<Aead, Kdf, K>(mode, sk, &enc, info)?;
@@ -555,7 +556,8 @@ pub(crate) fn open_base<K: KemTrait>(
     env: &Envelope<'_>,
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let mut aad_buf = full_aad(suite, aad);
+    let aad_len = aad.len().checked_add(HEADER_LEN).ok_or(Error::BadLength)?;
+    let mut aad_buf = alloc::vec![0u8; aad_len];
     let mut out = alloc::vec![0u8; env.ct().len().saturating_sub(TAG_LEN)];
     match open_mode_inout_base::<K>(
         suite,
@@ -591,6 +593,10 @@ pub(crate) fn export_base<K: KemTrait>(
         return Err(Error::BadSuite);
     }
     check_info(info)?;
+    // hpke exports at most u16::MAX bytes; reject before it can touch out.
+    if out.len() > u16::MAX as usize {
+        return Err(Error::BadLength);
+    }
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Base, sk, &enc, info)?;
     match recv.export(ctx, out) {
@@ -653,7 +659,8 @@ pub(crate) fn open_psk_base<K: KemTrait>(
     aad: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let bundle = psk_bundle(psk)?;
-    let mut aad_buf = full_aad(suite, aad);
+    let aad_len = aad.len().checked_add(HEADER_LEN).ok_or(Error::BadLength)?;
+    let mut aad_buf = alloc::vec![0u8; aad_len];
     let mut out = alloc::vec![0u8; env.ct().len().saturating_sub(TAG_LEN)];
     match open_mode_inout_base::<K>(
         suite,
@@ -692,6 +699,10 @@ pub(crate) fn export_psk_base<K: KemTrait>(
         return Err(Error::BadSuite);
     }
     check_info(info)?;
+    // hpke exports at most u16::MAX bytes; reject before it can touch out.
+    if out.len() > u16::MAX as usize {
+        return Err(Error::BadLength);
+    }
     let bundle = psk_bundle(psk)?;
     let enc = <K::EncappedKey as Deserializable>::from_bytes(env.enc())?;
     let recv = hpke::setup_receiver::<Aead, Kdf, K>(&OpModeR::Psk(bundle), sk, &enc, info)?;
@@ -769,6 +780,9 @@ pub fn seal_inout_with_rng(
 /// `aad_buf` must be exactly `HEADER_LEN + aad.len()`. `out` must be at least
 /// `ct.len() - TAG_LEN`, where `ct` is the envelope ciphertext including the
 /// tag.
+///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
 ///
 /// # Errors
 ///
@@ -995,7 +1009,12 @@ pub fn seal(info: &[u8], pk: &PublicKey, pt: &[u8], aad: &[u8]) -> Result<Vec<u8
 /// `bytes` is attacker-controlled and the output buffer is sized from it.
 /// when opening an untrusted envelope, cap it with [`open_capped`], e.g.
 /// `open_capped(info, sk, bytes, aad, 16 << 20)`, or pre-check
-/// [`Metadata::fits`].
+/// `Envelope::parse(bytes)?.metadata().payload_len <= cap`.
+/// [`Metadata::fits`] is not equivalent: it caps the total envelope size as
+/// well as the payload.
+///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
 ///
 /// # Examples
 ///
@@ -1074,6 +1093,9 @@ pub fn open_capped(
 /// (`ct.len() - TAG_LEN`) is exactly `size`. a shorter or a longer envelope is
 /// rejected the same way; this is an exact-size check, not a cap, so
 /// [`Error::TooLarge`] is never returned.
+///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
 ///
 /// # Examples
 ///
@@ -1158,6 +1180,7 @@ pub fn open_owned(
 /// # }
 /// ```
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 #[derive(Clone, Copy)]
 pub struct Psk<'a> {
     key: &'a [u8],
@@ -1168,14 +1191,17 @@ pub struct Psk<'a> {
 impl<'a> Psk<'a> {
     /// build a psk bundle.
     ///
-    /// key and id must be non-empty. the key must be at least 32 bytes, and
-    /// key and id must fit a hpke psk bundle. use the base api when you do
-    /// not want a psk.
+    /// key and id must be non-empty, the key must be at least 32 bytes, and
+    /// both must fit a hpke psk bundle; otherwise this returns
+    /// [`Error::BadPsk`]. a key or id longer than `u16::MAX` returns
+    /// [`Error::BadLength`]. the length check runs first, so it wins even when
+    /// the other field is empty or too short. use the base api when you do not
+    /// want a psk.
     pub fn new(key: &'a [u8], id: &'a [u8]) -> Result<Self, Error> {
-        hpke::PskBundle::new(key, id).map_err(|_| Error::BadPsk)?;
         if key.len() > u16::MAX as usize || id.len() > u16::MAX as usize {
             return Err(Error::BadLength);
         }
+        hpke::PskBundle::new(key, id).map_err(|_| Error::BadPsk)?;
         if key.len() < 32 {
             return Err(Error::BadPsk);
         }
@@ -1279,7 +1305,12 @@ pub fn seal_psk(
 /// `bytes` is attacker-controlled and the output buffer is sized from it.
 /// when opening an untrusted envelope, cap it with [`open_psk_capped`], e.g.
 /// `open_psk_capped(info, sk, psk, bytes, aad, 16 << 20)`, or pre-check
-/// [`Metadata::fits`].
+/// `Envelope::parse(bytes)?.metadata().payload_len <= cap`.
+/// [`Metadata::fits`] is not equivalent: it caps the total envelope size as
+/// well as the payload.
+///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
 ///
 /// # Examples
 ///
@@ -1370,6 +1401,9 @@ pub fn open_psk_capped(
 /// (`ct.len() - TAG_LEN`) is exactly `size`. a shorter or a longer envelope is
 /// rejected the same way; this is an exact-size check, not a cap.
 ///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
+///
 /// # Examples
 ///
 /// ```
@@ -1449,6 +1483,16 @@ pub fn open_psk_owned(
 ///
 /// this uses base mode only; use [`export_psk`] for psk envelopes.
 ///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
+///
+/// # Errors
+///
+/// on `Err`, `out` must not be used. it is untouched when the call is rejected
+/// before exporting (bad envelope, bad key, or `out` longer than `u16::MAX`),
+/// and zeroed when the hpke exporter fails, since it may have written part of
+/// the secret.
+///
 /// # Examples
 ///
 /// ```
@@ -1520,6 +1564,16 @@ pub fn export_authenticated(
 /// because `aad` is ignored, the caller's exporter `ctx` must bind the mode
 /// (psk vs base, including the psk id) and the suite whenever a key or context
 /// is shared across them.
+///
+/// the private key is expanded before the envelope suite and info are
+/// validated, so a malformed key is reported first.
+///
+/// # Errors
+///
+/// on `Err`, `out` must not be used. it is untouched when the call is rejected
+/// before exporting (bad envelope, bad key, or `out` longer than `u16::MAX`),
+/// and zeroed when the hpke exporter fails, since it may have written part of
+/// the secret.
 ///
 /// # Examples
 ///

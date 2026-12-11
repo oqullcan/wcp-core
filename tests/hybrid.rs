@@ -113,11 +113,14 @@ fn failed_open_leaves_no_plaintext() {
     let last = bad.len() - 1;
     bad[last] ^= 1;
 
-    assert!(h_open(&inf, kp.private(), &bad, b"").is_err());
+    assert_eq!(h_open(&inf, kp.private(), &bad, b""), Err(Error::Crypto));
 
     let mut out = [0xaa; 20];
     let mut aad_buf = [0u8; 2];
-    assert!(open_inout(&inf, kp.private(), &bad, b"", &mut aad_buf, &mut out).is_err());
+    assert_eq!(
+        open_inout(&inf, kp.private(), &bad, b"", &mut aad_buf, &mut out),
+        Err(Error::Crypto)
+    );
     assert!(!out.windows(pt.len()).any(|w| w == pt));
     assert_eq!(out, [0u8; 20]);
 }
@@ -254,14 +257,16 @@ fn fixed_vector() {
     let env = wcp_core::hybrid::seal_with_rng(&inf, kp.public(), b"hello", b"", &mut rng).unwrap();
     assert_eq!(env.len(), 2 + ENC_LEN + 5 + 16);
     let data = include_str!("data/hybrid.txt");
-    let field = |k: &str| {
-        let line = data.lines().find(|l| l.starts_with(k)).unwrap();
-        hex::decode(&line[k.len()..]).unwrap()
-    };
-    assert_eq!(kp.private().as_seed(), field("SK="));
-    assert_eq!(kp.public().as_bytes(), field("PK="));
-    assert_eq!(inf, field("INFO="));
-    assert_eq!(env, field("ENV="));
+    assert_eq!(
+        kp.private().as_seed(),
+        support::field(data, "SK").as_slice()
+    );
+    assert_eq!(
+        kp.public().as_bytes(),
+        support::field(data, "PK").as_slice()
+    );
+    assert_eq!(inf, support::field(data, "INFO"));
+    assert_eq!(env, support::field(data, "ENV"));
     assert_eq!(h_open(&inf, kp.private(), &env, b"").unwrap(), b"hello");
 
     let mut out = [0u8; 32];

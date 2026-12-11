@@ -8,7 +8,7 @@ use wcp_core::{
 };
 
 #[test]
-fn codes_are_unique_and_authentication_is_only_crypto() {
+fn codes_are_unique_and_authentication_is_conservative() {
     let cases = [
         (Error::BadVersion, "bad_version", false),
         (Error::BadSuite, "bad_suite", false),
@@ -17,7 +17,7 @@ fn codes_are_unique_and_authentication_is_only_crypto() {
         (Error::BadKey, "bad_key", false),
         (Error::BadArmor, "bad_armor", false),
         (Error::BadPsk, "bad_psk", false),
-        (Error::BadSignature, "bad_signature", false),
+        (Error::BadSignature, "bad_signature", true),
         (Error::Crypto, "crypto", true),
     ];
 

@@ -1,9 +1,13 @@
 #![cfg(all(feature = "std", feature = "hybrid"))]
 
+#[path = "support/rng.rs"]
+mod rng;
+
 use proptest::prelude::*;
+use rng::Fixed;
 use wcp_core::{
     Envelope, Error, HEADER_LEN, TAG_LEN, VERSION, hybrid,
-    hybrid::{ENC_LEN, KeyPair, open, seal},
+    hybrid::{ENC_LEN, KeyPair, open, seal_with_rng},
     info,
 };
 
@@ -21,6 +25,7 @@ proptest! {
                 other => prop_assert!(false, "unexpected suite {}", other),
             }
             prop_assert!(env.ct().len() >= TAG_LEN);
+            prop_assert_eq!(HEADER_LEN + env.enc().len() + env.ct().len(), data.len());
         }
     }
 
@@ -52,10 +57,12 @@ proptest! {
         pt in prop::collection::vec(any::<u8>(), 0..512),
         aad in prop::collection::vec(any::<u8>(), 0..64),
         context in prop::collection::vec(any::<u8>(), 0..64),
+        seed in prop::collection::vec(any::<u8>(), 1..64),
     ) {
         let keys = KeyPair::from_ikm(&[7; 32]).unwrap();
         let inf = info(b"prop", &context).unwrap();
-        let env = seal(&inf, keys.public(), &pt, &aad).unwrap();
+        let mut rng = Fixed::new(seed);
+        let env = seal_with_rng(&inf, keys.public(), &pt, &aad, &mut rng).unwrap();
         prop_assert_eq!(open(&inf, keys.private(), &env, &aad).unwrap(), pt);
     }
 
@@ -63,10 +70,12 @@ proptest! {
     fn open_rejects_tamper(
         pt in prop::collection::vec(any::<u8>(), 1..256),
         pos in any::<prop::sample::Index>(),
+        seed in prop::collection::vec(any::<u8>(), 1..64),
     ) {
         let keys = KeyPair::from_ikm(&[9; 32]).unwrap();
         let inf = info(b"prop", b"hybrid-tamper").unwrap();
-        let mut env = seal(&inf, keys.public(), &pt, b"").unwrap();
+        let mut rng = Fixed::new(seed);
+        let mut env = seal_with_rng(&inf, keys.public(), &pt, b"", &mut rng).unwrap();
         let i = pos.index(env.len());
         env[i] ^= 1;
         // a header flip is rejected by parsing; anything else is an aead failure.

@@ -33,6 +33,18 @@ fuzz_target!(|data: &[u8]| {
     if data.len() >= 2 {
         let split = data[0] as usize % data.len();
         let (prefix, context) = data[1..].split_at(split.min(data[1..].len()));
-        let _ = info_into(&mut buf, prefix, context);
+        match info_into(&mut buf, prefix, context) {
+            Ok(n) => {
+                assert_eq!(n, 2 + prefix.len() + context.len());
+                assert_eq!(&buf[..2], &(prefix.len() as u16).to_be_bytes());
+                assert_eq!(&buf[2..2 + prefix.len()], prefix);
+                assert_eq!(&buf[2 + prefix.len()..n], context);
+            }
+            Err(err) => {
+                assert_eq!(err, Error::BadLength);
+                // only a too-small buffer can fail here
+                assert!(2 + prefix.len() + context.len() > buf.len());
+            }
+        }
     }
 });

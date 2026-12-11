@@ -16,6 +16,10 @@ pub const SIG_LEN: usize = 3309;
 /// seed length in bytes.
 pub const SEED_LEN: usize = 32;
 
+// keep the public lengths tied to the ml-dsa parameter-set sizes.
+const _: () = assert!(VERIFY_LEN == core::mem::size_of::<ml_dsa::EncodedVerifyingKey<MlDsa65>>());
+const _: () = assert!(SIG_LEN == core::mem::size_of::<ml_dsa::EncodedSignature<MlDsa65>>());
+
 /// signature key pair.
 ///
 /// # Examples
@@ -65,7 +69,10 @@ impl KeyPair {
     /// signing key. it is at most 255 bytes.
     ///
     /// # Errors
-    /// Returns `bad length` if `context` is longer than 255 bytes.
+    /// Returns `bad length` if `context` is longer than 255 bytes. Returns
+    /// [`Error::Crypto`] if ml-dsa fails to produce a signature; that is not
+    /// an authentication failure, but the error type has no more specific
+    /// variant for it.
     ///
     /// # Examples
     ///
@@ -119,8 +126,9 @@ pub fn verify_with_context(
     if public.len() != VERIFY_LEN || sig.len() != SIG_LEN || context.len() > 255 {
         return Err(Error::BadLength);
     }
-    let pk_bytes =
-        ml_dsa::EncodedVerifyingKey::<MlDsa65>::try_from(public).map_err(|_| Error::BadKey)?;
+    // the length check above makes this conversion infallible.
+    let mut pk_bytes = ml_dsa::EncodedVerifyingKey::<MlDsa65>::default();
+    pk_bytes.copy_from_slice(public);
     let pk = VerifyingKey::<MlDsa65>::decode(&pk_bytes);
     let sig = Signature::<MlDsa65>::try_from(sig).map_err(|_| Error::BadSignature)?;
     if pk.verify_with_context(msg, context, &sig) {

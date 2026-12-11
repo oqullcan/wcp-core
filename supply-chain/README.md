@@ -26,9 +26,11 @@ development, so it does not need an exemption on every release.
 ## known advisory noise
 
 - `proc-macro-error2` 2.0.1 (RUSTSEC-2026-0173, unmaintained) enters only
-  through the `sig` build path (`hax-lib-macros` -> `hax-lib` -> `ml-dsa`).
-  it is a build-time proc macro, not shipped code, and no fixed upgrade
-  exists yet. revisit when `ml-dsa` or `hax-lib` drops it.
+  through the interop dev-dependency (`hpke-rs-libcrux` -> libcrux ->
+  core-models -> hax-lib -> hax-lib-macros). it is a build-time proc macro,
+  not shipped code, and no fixed upgrade exists yet. it comes in through the
+  interop workspace member, so it is dev-only and not in the published crate
+  graph. revisit when libcrux or `hax-lib` drops it.
 
 ## workflow
 

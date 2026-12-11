@@ -48,6 +48,7 @@ enum Expect {
     BadVersion,
     BadSuite,
     BadLength,
+    BadArmor,
     Crypto,
     Ok,
 }
@@ -58,6 +59,7 @@ impl Expect {
             "bad_version" => Self::BadVersion,
             "bad_suite" => Self::BadSuite,
             "bad_length" => Self::BadLength,
+            "bad_armor" => Self::BadArmor,
             "crypto" => Self::Crypto,
             "ok" => Self::Ok,
             other => panic!("unknown expect {other:?}"),
@@ -69,7 +71,8 @@ impl Expect {
             Self::BadVersion => Some(Error::BadVersion),
             Self::BadSuite => Some(Error::BadSuite),
             Self::BadLength => Some(Error::BadLength),
-            Self::Crypto | Self::Ok => None,
+            // bad_armor fails before an envelope is parsed.
+            Self::BadArmor | Self::Crypto | Self::Ok => None,
         }
     }
 }
@@ -87,6 +90,7 @@ struct Case {
     payload: Option<String>,
     armor: Option<bool>,
     file_key: Option<Vec<u8>>,
+    only_without: Option<String>,
 }
 
 impl Case {
@@ -96,6 +100,16 @@ impl Case {
 
     fn armored(&self) -> bool {
         self.armor.unwrap_or(false)
+    }
+
+    // `only_without=<feature>` keeps a case for builds where the feature is
+    // off, e.g. a suite-2 rejection that changes once suite 2 parses.
+    fn skipped_by_feature(&self) -> bool {
+        match self.only_without.as_deref() {
+            None => false,
+            Some("hybrid-inout") => cfg!(feature = "hybrid-inout"),
+            Some(other) => panic!("unknown only_without feature {other:?}"),
+        }
     }
 }
 
@@ -141,6 +155,7 @@ fn parse_corpus(data: &str) -> Vec<Case> {
                 payload: None,
                 armor: None,
                 file_key: None,
+                only_without: None,
             });
             continue;
         }
@@ -149,7 +164,7 @@ fn parse_corpus(data: &str) -> Vec<Case> {
         let Some(case) = cases.last_mut() else {
             match key {
                 "bytes" | "sk" | "psk" | "psk_id" | "info" | "aad" | "expect" | "payload"
-                | "mode" | "armor" | "file_key" => {
+                | "mode" | "armor" | "file_key" | "only_without" => {
                     panic!("line {}: {key} before the first case", n + 1)
                 }
                 _ => continue,
@@ -226,6 +241,14 @@ fn parse_corpus(data: &str) -> Vec<Case> {
                 );
                 case.file_key = Some(decoded());
             }
+            "only_without" => {
+                assert!(
+                    case.only_without.is_none(),
+                    "case {}: duplicate only_without",
+                    case.name
+                );
+                case.only_without = Some(value.to_owned());
+            }
             _ => {}
         }
     }
@@ -235,6 +258,13 @@ fn parse_corpus(data: &str) -> Vec<Case> {
     for case in &cases {
         assert!(case.bytes.is_some(), "case {}: missing bytes", case.name);
         assert!(case.expect.is_some(), "case {}: missing expect", case.name);
+        if case.expect == Some(Expect::BadArmor) {
+            assert!(
+                case.armored(),
+                "case {}: bad_armor needs armor=yes",
+                case.name
+            );
+        }
         match case.mode() {
             Mode::Base => {}
             Mode::Psk => {
@@ -667,16 +697,30 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
             let text = std::str::from_utf8(raw).expect("armor text is utf-8");
             match wcp_core::armor::from_armor(text) {
                 Ok(value) => {
+                    if expect == Expect::BadArmor {
+                        failures.push(Failure::new(&case.name, "dearmor", "Err(BadArmor)", "Ok"));
+                        return failures;
+                    }
                     decoded = value;
                     decoded.as_slice()
                 }
                 Err(e) => {
-                    failures.push(Failure::new(
-                        &case.name,
-                        "dearmor",
-                        "Ok",
-                        format!("Err({e:?})"),
-                    ));
+                    if expect == Expect::BadArmor {
+                        check(
+                            &mut failures,
+                            &case.name,
+                            "dearmor",
+                            &Err::<Vec<u8>, Error>(Error::BadArmor),
+                            Err::<Vec<u8>, Error>(e),
+                        );
+                    } else {
+                        failures.push(Failure::new(
+                            &case.name,
+                            "dearmor",
+                            "Ok",
+                            format!("Err({e:?})"),
+                        ));
+                    }
                     return failures;
                 }
             }
@@ -864,9 +908,8 @@ fn negative_corpus() {
 
     let mut failures = Vec::new();
     for case in &cases {
-        // suite 2 is only parsed when hybrid-inout is enabled; with the
-        // feature on this case has no single expected outcome.
-        if case.name == "cross_suite" && cfg!(feature = "hybrid-inout") {
+        // cases that only hold while a feature is off say so in the corpus.
+        if case.skipped_by_feature() {
             continue;
         }
         // hybrid cases need the hybrid-inout api; armor cases need armor.

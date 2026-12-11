@@ -30,7 +30,7 @@
 - add ml-dsa-65 signature helper behind a non-default feature — done (0.5.0)
 - define a versioned suite negotiation format in spec.md — done (version + suite header)
 - keep classical primitives out of every default path
-- add vectors for each new mode and suite — partial (hybrid pinned; psk covered by tests)
+- add vectors for each new mode and suite — done (hybrid and psk vectors in `tests/data/`)
 - run a third-party security review before calling any mode stable
 
 ## 1.0.0 — stability, blocked
@@ -54,8 +54,9 @@ changes. the groundwork below is done but does not unblock 1.0:
 - audit or import audits for the critical crates (`hpke`, `ml-kem`, `x-wing`,
   `ml-dsa`, `zeroize`); `cargo vet` exemptions are not audits
 - independent vectors or a second implementation for suites `0x01` and `0x02`
-  — done (hpke-rs/libcrux kat vectors in `tests/data/kat-*.txt`; still welcome
-  as a shake128 vector from `hpke-pq`, libcrux, or go `crypto/hpke`)
+  — partial (hpke-rs/libcrux second-implementation kat vectors in
+  `tests/data/kat-*.txt`; no official hpkewg vector, still welcome as a
+  shake128 vector from `hpke-pq`, libcrux, or go `crypto/hpke`)
 - track the `hpke-pq` and `x-wing` drafts; update the kat vectors when they change
 - add api guardrails (semver-checks, public-api baseline, Send + Sync asserts) — done
   (`api.txt` is the baseline; regenerate it only for intentional api changes)

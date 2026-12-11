@@ -109,7 +109,7 @@ fn no_alloc_hybrid_roundtrip() {
 
     env[n - 1] ^= 1;
     let mut aad_buf = [0u8; 2];
-    assert!(
+    assert_eq!(
         hybrid_open(
             b"info",
             kp.private(),
@@ -117,8 +117,8 @@ fn no_alloc_hybrid_roundtrip() {
             b"",
             &mut aad_buf,
             &mut out
-        )
-        .is_err()
+        ),
+        Err(Error::Crypto)
     );
 }
 
@@ -131,8 +131,9 @@ fn no_alloc_errors() {
     ));
     assert_eq!(Envelope::parse(&[1, 1]), Err(Error::BadLength));
 
-    let mut bytes = vec![9u8, 1];
-    bytes.extend_from_slice(&[0u8; ENC_LEN + TAG_LEN]);
+    let mut bytes = [0u8; 2 + ENC_LEN + TAG_LEN];
+    bytes[0] = 9;
+    bytes[1] = 1;
     assert_eq!(Envelope::parse(&bytes), Err(Error::BadVersion));
 
     bytes[0] = 1;

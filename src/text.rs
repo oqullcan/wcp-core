@@ -149,7 +149,7 @@ fn checksum_constant(hrp: &str, data: &str) -> Option<u32> {
 
 /// number of 5-bit groups for `bytes` payload bytes.
 fn group_count(bytes: usize) -> usize {
-    (bytes * 8).div_ceil(5)
+    bytes.saturating_mul(8).div_ceil(5)
 }
 
 /// payload bytes for `groups` 5-bit groups, or none on invalid padding.
@@ -264,12 +264,17 @@ fn encode_into(hrp: &str, payload: &[u8], upper: bool, out: &mut [u8]) -> Result
     Ok(n)
 }
 
-/// decode text into `out`, checking every field before writing key bytes.
-fn decode(text: &str, hrp: &str, kind: Kind, expected: usize, out: &mut [u8]) -> Result<(), Error> {
+/// validated header of a key line.
+///
+/// checks the length cap, ascii, canonical case, prefix, checksum and padding,
+/// then returns the payload length, its first two bytes and the data groups.
+/// writes no key bytes.
+fn decode_header<'a>(
+    text: &'a str,
+    hrp: &str,
+    kind: Kind,
+) -> Result<(usize, [u8; 2], &'a str), Error> {
     if text.len() > MAX_TEXT_LEN {
-        return Err(Error::BadLength);
-    }
-    if out.len() < expected {
         return Err(Error::BadLength);
     }
     if !text.is_ascii() {
@@ -311,20 +316,33 @@ fn decode(text: &str, hrp: &str, kind: Kind, expected: usize, out: &mut [u8]) ->
 
     let groups = &data[..data.len() - 6];
     let payload_len = decoded_len(groups.len()).ok_or(Error::BadKey)?;
+    // validate the trailing padding bits before writing any byte: convert
+    // always validates the whole input and writes nothing into an empty slice.
+    if convert(groups, 0, &mut [])? != payload_len {
+        return Err(Error::BadKey);
+    }
 
     // read only the header before checking version, suite and length.
     let mut head = [0u8; 2];
     let head_len = payload_len.min(2);
     convert(groups, 0, &mut head[..head_len])?;
+    Ok((payload_len, head, groups))
+}
 
-    if payload_len < 1 {
+/// decode text into `out`, checking every field before writing key bytes.
+fn decode(text: &str, hrp: &str, kind: Kind, expected: usize, out: &mut [u8]) -> Result<(), Error> {
+    if out.len() < expected {
+        return Err(Error::BadLength);
+    }
+    let (payload_len, head, groups) = decode_header(text, hrp, kind)?;
+
+    // error precedence: length bounds first, so a short payload is always
+    // `bad length`, never `bad version` or `bad suite`.
+    if payload_len < 2 {
         return Err(Error::BadLength);
     }
     if head[0] != FORMAT_VERSION {
         return Err(Error::BadVersion);
-    }
-    if payload_len < 2 {
-        return Err(Error::BadLength);
     }
     let len = key_len(kind, head[1])?;
     if len != expected || payload_len != 2 + expected {
@@ -356,6 +374,9 @@ macro_rules! key_text {
             ///
             /// returns the text length. `out` must hold
             /// [`to_text`](Self::to_text)'s length, else `bad length`.
+            ///
+            /// for a secret key the written text contains the seed: wipe `out`
+            /// after use, or prefer `to_text_secret`.
             pub fn to_text_into(&self, out: &mut [u8]) -> Result<usize, Error> {
                 let mut payload = Zeroizing::new([0u8; 2 + $len]);
                 payload[0] = FORMAT_VERSION;
@@ -384,10 +405,17 @@ macro_rules! key_text {
             /// text longer than 4096 bytes is rejected as `bad length`.
             /// unlike [`from_text`](Self::from_text) this does not run the
             /// key's own validation; the caller owns the bytes, and should
-            /// zeroize a seed.
+            /// zeroize a seed. on error, the key-length prefix of `out` is
+            /// zeroized.
             pub fn from_text_into(text: &str, out: &mut [u8]) -> Result<usize, Error> {
-                decode(text, $hrp, $kind, $len, out)?;
-                Ok($len)
+                match decode(text, $hrp, $kind, $len, out) {
+                    Ok(()) => Ok($len),
+                    Err(err) => {
+                        let n = $len.min(out.len());
+                        out[..n].zeroize();
+                        Err(err)
+                    }
+                }
             }
         }
     };
@@ -472,15 +500,28 @@ pub enum TextKey {
 }
 
 /// parse one key line, choosing the kind by its canonical case.
+///
+/// handles suite 1 only: a line with another suite is `bad suite`.
 fn parse_line(line: &str) -> Result<TextKey, Error> {
-    if line
+    let (kind, hrp) = if line
         .as_bytes()
         .first()
         .is_some_and(|b| b.is_ascii_uppercase())
     {
-        PrivateKey::from_text(line).map(TextKey::Secret)
+        (Kind::Private, HRP_SECRET)
     } else {
-        PublicKey::from_text(line).map(TextKey::Public)
+        (Kind::Public, HRP_PUBLIC)
+    };
+    let (payload_len, head, _) = decode_header(line, hrp, kind)?;
+    if payload_len < 2 {
+        return Err(Error::BadLength);
+    }
+    if head[1] != crate::SUITE {
+        return Err(Error::BadSuite);
+    }
+    match kind {
+        Kind::Private => PrivateKey::from_text(line).map(TextKey::Secret),
+        Kind::Public => PublicKey::from_text(line).map(TextKey::Public),
     }
 }
 
@@ -510,8 +551,10 @@ fn parse_many_inner(input: &str) -> Result<Vec<TextKey>, (usize, Error)> {
 /// parse a multi-key text file.
 ///
 /// one key per line: public keys in their canonical lowercase form, secret
-/// keys in their canonical uppercase form. blank lines and lines whose first
-/// byte is `#` are skipped. CRLF line endings are accepted.
+/// keys in their canonical uppercase form. whitespace-only lines and lines
+/// whose first byte is `#` are skipped. CRLF line endings are accepted.
+///
+/// only suite-1 keys are handled; a line with another suite is `bad suite`.
 ///
 /// the input may be at most 64 KiB and each line at most 4096 bytes. an empty
 /// result is rejected. parsing stops at the first bad line; because [`Error`]
@@ -551,6 +594,32 @@ mod tests {
         let n = encode_into(hrp, payload, upper, &mut out).unwrap();
         assert_eq!(n, total);
         String::from_utf8(out).unwrap()
+    }
+
+    // encode raw 5-bit groups, so a test can set non-zero padding bits.
+    fn encode_groups(hrp: &str, groups: &[u8], upper: bool) -> String {
+        let mut chk = polymod_hrp(hrp);
+        let mut data = Vec::new();
+        for &g in groups {
+            chk = polymod_step(chk, g);
+            data.push(CHARSET[g as usize]);
+        }
+        for _ in 0..6 {
+            chk = polymod_step(chk, 0);
+        }
+        let m = chk ^ BECH32_CONST;
+        for i in 0..6 {
+            data.push(CHARSET[((m >> (5 * (5 - i))) & 31) as usize]);
+        }
+        if upper {
+            data.make_ascii_uppercase();
+        }
+        let hrp = if upper {
+            hrp.to_ascii_uppercase()
+        } else {
+            String::from(hrp)
+        };
+        format!("{hrp}1{}", String::from_utf8(data).unwrap())
     }
 
     // bip-173 valid bech32 vectors.
@@ -714,6 +783,38 @@ mod tests {
         assert_eq!(convert("qq", 0, &mut out), Ok(1));
         assert_eq!(convert("qp", 0, &mut out), Err(Error::BadKey));
         assert_eq!(convert("q", 0, &mut out), Err(Error::BadKey));
+    }
+
+    // non-zero trailing padding must fail before any key byte is written, and
+    // the caller's buffer must be wiped on error.
+    #[test]
+    fn bad_padding_wipes_out() {
+        let mut payload = alloc::vec![FORMAT_VERSION, crate::SUITE];
+        payload.extend_from_slice(&[0x42; crate::PRIVATE_SEED_LEN]);
+
+        let mut groups = Vec::new();
+        let mut acc = 0u32;
+        let mut bits = 0u32;
+        for &b in &payload {
+            acc = (acc << 8) | u32::from(b);
+            bits += 8;
+            while bits >= 5 {
+                bits -= 5;
+                groups.push(((acc >> bits) & 31) as u8);
+            }
+        }
+        if bits > 0 {
+            let pad = 5 - bits;
+            groups.push((((acc << pad) & 31) | ((1 << pad) - 1)) as u8);
+        }
+        let text = encode_groups(HRP_SECRET, &groups, true);
+
+        let mut out = [0xffu8; crate::PRIVATE_SEED_LEN];
+        assert_eq!(
+            PrivateKey::from_text_into(&text, &mut out),
+            Err(Error::BadKey)
+        );
+        assert_eq!(out, [0u8; crate::PRIVATE_SEED_LEN]);
     }
 
     // malformed payloads are rejected after the checksum.

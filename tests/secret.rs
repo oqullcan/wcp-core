@@ -13,7 +13,7 @@ impl Zeroize for Probe {
 }
 
 #[test]
-fn zeroizing_wipes_on_drop() {
+fn zeroize_crate_zeroizing_wipes_on_drop() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 

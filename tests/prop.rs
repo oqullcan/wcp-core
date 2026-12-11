@@ -1,9 +1,13 @@
 #![cfg(feature = "std")]
 
+#[path = "support/rng.rs"]
+mod rng;
+
 use proptest::prelude::*;
+use rng::Fixed;
 use wcp_core::{
     ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, Psk, TAG_LEN, VERSION, info, open, open_inout,
-    open_psk, seal, seal_psk,
+    open_psk, seal_psk_with_rng, seal_with_rng,
 };
 
 fn suite_enc_len(id: u8) -> Option<usize> {
@@ -20,17 +24,12 @@ proptest! {
 
     #[test]
     fn parse_never_panics(data in prop::collection::vec(any::<u8>(), 0..4096)) {
-        // the parser accepts suite 2 as well when hybrid is enabled
+        // the parser accepts suite 2 as well when hybrid-inout is enabled
         if let Ok(env) = Envelope::parse(&data) {
             prop_assert_eq!(env.version(), VERSION);
-            let expected = match env.suite() {
-                wcp_core::SUITE => ENC_LEN,
-                #[cfg(feature = "hybrid")]
-                wcp_core::hybrid::SUITE => wcp_core::hybrid::ENC_LEN,
-                other => {
-                    prop_assert!(false, "unexpected suite {}", other);
-                    return Ok(());
-                }
+            let Some(expected) = suite_enc_len(env.suite()) else {
+                prop_assert!(false, "unexpected suite {}", env.suite());
+                return Ok(());
             };
             prop_assert_eq!(env.enc().len(), expected);
             prop_assert!(env.ct().len() >= TAG_LEN);
@@ -120,10 +119,12 @@ proptest! {
         pt in prop::collection::vec(any::<u8>(), 0..512),
         aad in prop::collection::vec(any::<u8>(), 0..64),
         context in prop::collection::vec(any::<u8>(), 0..64),
+        seed in prop::collection::vec(any::<u8>(), 1..64),
     ) {
         let keys = KeyPair::from_ikm(&[7; 32]).unwrap();
         let inf = info(b"prop", &context).unwrap();
-        let env = seal(&inf, keys.public(), &pt, &aad).unwrap();
+        let mut rng = Fixed::new(seed);
+        let env = seal_with_rng(&inf, keys.public(), &pt, &aad, &mut rng).unwrap();
         prop_assert_eq!(open(&inf, keys.private(), &env, &aad).unwrap(), pt);
     }
 
@@ -131,10 +132,12 @@ proptest! {
     fn open_rejects_tamper(
         pt in prop::collection::vec(any::<u8>(), 1..256),
         pos in any::<prop::sample::Index>(),
+        seed in prop::collection::vec(any::<u8>(), 1..64),
     ) {
         let keys = KeyPair::from_ikm(&[9; 32]).unwrap();
         let inf = info(b"prop", b"tamper").unwrap();
-        let mut env = seal(&inf, keys.public(), &pt, b"").unwrap();
+        let mut rng = Fixed::new(seed);
+        let mut env = seal_with_rng(&inf, keys.public(), &pt, b"", &mut rng).unwrap();
         let i = pos.index(env.len());
         env[i] ^= 1;
         // a header flip is rejected by parsing; anything else is an aead failure.
@@ -152,23 +155,27 @@ proptest! {
     fn psk_roundtrip(
         pt in prop::collection::vec(any::<u8>(), 0..512),
         aad in prop::collection::vec(any::<u8>(), 0..64),
+        seed in prop::collection::vec(any::<u8>(), 1..64),
     ) {
         let keys = KeyPair::from_ikm(&[5; 32]).unwrap();
         let psk = Psk::new(&[6; 32], b"device").unwrap();
         let inf = info(b"prop", b"psk").unwrap();
-        let env = seal_psk(&inf, keys.public(), &psk, &pt, &aad).unwrap();
+        let mut rng = Fixed::new(seed);
+        let env = seal_psk_with_rng(&inf, keys.public(), &psk, &pt, &aad, &mut rng).unwrap();
         prop_assert_eq!(open_psk(&inf, keys.private(), &psk, &env, &aad).unwrap(), pt);
     }
 
     #[test]
     fn psk_wrong_key_rejected(
         pt in prop::collection::vec(any::<u8>(), 0..256),
+        seed in prop::collection::vec(any::<u8>(), 1..64),
     ) {
         let keys = KeyPair::from_ikm(&[5; 32]).unwrap();
         let psk = Psk::new(&[6; 32], b"device").unwrap();
         let wrong = Psk::new(&[8; 32], b"device").unwrap();
         let inf = info(b"prop", b"psk").unwrap();
-        let env = seal_psk(&inf, keys.public(), &psk, &pt, b"").unwrap();
+        let mut rng = Fixed::new(seed);
+        let env = seal_psk_with_rng(&inf, keys.public(), &psk, &pt, b"", &mut rng).unwrap();
         prop_assert_eq!(
             open_psk(&inf, keys.private(), &wrong, &env, b""),
             Err(Error::Crypto)

@@ -19,12 +19,8 @@ fuzz_target!(|data: &[u8]| {
     let aad = &data[..1];
     let byte = data[0] as usize;
 
-    let Ok(sk) = PrivateKey::from_seed(&SK) else {
-        return;
-    };
-    let Ok(psk) = Psk::new(&PSK_KEY, PSK_ID) else {
-        return;
-    };
+    let sk = PrivateKey::from_seed(&SK).expect("fixed test key must parse");
+    let psk = Psk::new(&PSK_KEY, PSK_ID).expect("fixed psk must parse");
 
     let uncapped = open(info, &sk, env, aad);
     let uncapped_psk = open_psk(info, &sk, &psk, env, aad);
@@ -64,7 +60,7 @@ fuzz_target!(|data: &[u8]| {
                 }
             }
         }
-        Err(_) => {
+        Err(Error::BadVersion | Error::BadSuite | Error::BadLength) => {
             // a malformed envelope fails at parse before the cap is checked
             for max in [0, byte, usize::MAX] {
                 assert_eq!(open_capped(info, &sk, env, aad, max), uncapped);
@@ -74,5 +70,6 @@ fuzz_target!(|data: &[u8]| {
                 );
             }
         }
+        Err(other) => panic!("undocumented parse error: {other:?}"),
     }
 });

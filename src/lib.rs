@@ -76,6 +76,10 @@ pub const VERSION: u8 = 1;
 /// suite id: ml-kem-768 / shake128 / aes-gcm-128.
 pub const SUITE: u8 = 1;
 
+// suite id: x-wing / shake128 / aes-gcm-128. defined unconditionally so the
+// value has one source even when the hybrid module is not compiled in.
+pub(crate) const XWING_SUITE: u8 = 2;
+
 /// public key length in bytes.
 pub const PUBLIC_LEN: usize = 1184;
 
@@ -107,7 +111,7 @@ impl Suite {
         match self {
             Self::MlKem768 => SUITE,
             #[cfg(feature = "hybrid-inout")]
-            Self::XWing => crate::hybrid::SUITE,
+            Self::XWing => XWING_SUITE,
         }
     }
 
@@ -123,15 +127,14 @@ impl Suite {
         match id {
             SUITE => Some(Self::MlKem768),
             #[cfg(feature = "hybrid-inout")]
-            x if x == crate::hybrid::SUITE => Some(Self::XWing),
+            x if x == XWING_SUITE => Some(Self::XWing),
             _ => None,
         }
     }
 }
 
 // suite ids must stay distinct, or from_id would shadow the hybrid arm.
-#[cfg(feature = "hybrid-inout")]
-const _: () = assert!(SUITE != crate::hybrid::SUITE);
+const _: () = assert!(SUITE != XWING_SUITE);
 
 // internal hpke suite types, not part of the public api
 pub(crate) type Kem = hpke::kem::MlKem768;
@@ -215,7 +218,7 @@ mod tests {
         let mut known = id == Suite::MlKem768.id();
         #[cfg(feature = "hybrid-inout")]
         {
-            known |= id == crate::hybrid::SUITE;
+            known |= id == XWING_SUITE;
         }
         known
     }
@@ -234,7 +237,7 @@ mod tests {
         #[cfg(feature = "hybrid-inout")]
         {
             let id = Suite::XWing.id();
-            assert_eq!(id, crate::hybrid::SUITE, "suite 2 id");
+            assert_eq!(id, XWING_SUITE, "suite 2 id");
             assert_eq!(
                 Suite::XWing.enc_len(),
                 crate::hybrid::ENC_LEN,

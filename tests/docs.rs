@@ -62,9 +62,8 @@ fn local_path(url: &str) -> Option<String> {
 fn local_doc_links_resolve() {
     let mut bad = Vec::new();
     for doc in DOCS {
-        let Ok(text) = std::fs::read_to_string(doc) else {
-            continue;
-        };
+        let text =
+            std::fs::read_to_string(doc).unwrap_or_else(|e| panic!("cannot read doc {doc}: {e}"));
         let dir = Path::new(doc).parent().unwrap_or(Path::new("."));
         for (n, line) in text.lines().enumerate() {
             for url in markdown_urls(line) {
@@ -102,9 +101,8 @@ fn documented_features_exist() {
 
     let mut bad = Vec::new();
     for doc in DOCS {
-        let Ok(text) = std::fs::read_to_string(doc) else {
-            continue;
-        };
+        let text =
+            std::fs::read_to_string(doc).unwrap_or_else(|e| panic!("cannot read doc {doc}: {e}"));
         for (n, line) in text.lines().enumerate() {
             let mut from = 0;
             while let Some(pos) = line[from..].find("--features ") {

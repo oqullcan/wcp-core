@@ -55,6 +55,10 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo test --features hybrid
         if: matrix.toolchain == 'stable'
+      # hybrid-inout alone (with the default std) exercises the suite-2 parser
+      # arm in tests/prop.rs, which is gated on hybrid-inout, not hybrid.
+      - run: cargo test --features hybrid-inout
+        if: matrix.toolchain == 'stable'
       - run: cargo run --example basic
         if: matrix.toolchain == 'stable'
       - run: cargo run --example context

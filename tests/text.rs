@@ -411,6 +411,25 @@ mod suite2 {
         );
     }
 
+    // parse_many handles suite 1 only, so suite-2 lines are an explicit
+    // bad-suite error rather than a length error.
+    #[test]
+    fn parse_many_rejects_suite2() {
+        let keys = keys();
+        assert_eq!(
+            parse_many(&keys.public().to_text()).err(),
+            Some(Error::BadSuite)
+        );
+        assert_eq!(
+            parse_many(&keys.private().to_text()).err(),
+            Some(Error::BadSuite)
+        );
+        assert_eq!(
+            parse_many_at(&keys.public().to_text()).err(),
+            Some((1, Error::BadSuite))
+        );
+    }
+
     fn keys_1() -> KeyPair {
         KeyPair::from_ikm(&[0x42; 32]).unwrap()
     }

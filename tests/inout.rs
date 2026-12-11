@@ -313,7 +313,10 @@ fn boundary_lengths() {
         bad[last] ^= 1;
         let mut out = vec![0xaau8; len];
         let mut aad_buf = [0u8; 2];
-        assert!(open_inout(inf, kp.private(), &bad, aad, &mut aad_buf, &mut out).is_err());
+        assert_eq!(
+            open_inout(inf, kp.private(), &bad, aad, &mut aad_buf, &mut out),
+            Err(Error::Crypto)
+        );
         assert!(out.iter().all(|&b| b == 0), "open len={len} not cleared");
         cases += 1;
 

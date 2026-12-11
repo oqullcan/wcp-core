@@ -10,7 +10,8 @@ edition = "2024"
 cargo-fuzz = true
 
 [dependencies]
-libfuzzer-sys = "0.4"
+# pinned exactly so a fuzz build is reproducible without a tracked lockfile
+libfuzzer-sys = "=0.4.13"
 
 [dependencies.wcp-core]
 path = ".."

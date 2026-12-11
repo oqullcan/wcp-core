@@ -146,8 +146,9 @@ fn huge_fake_envelope_is_rejected_without_allocating() {
     let allocated = ALLOCATED.load(Ordering::SeqCst);
 
     assert_eq!(err, Error::TooLarge);
+    // a few KiB of harness bookkeeping is fine; a payload-sized buffer is not.
     assert!(
-        allocated < 1 << 20,
+        allocated < 8 << 10,
         "rejected envelope allocated {allocated} bytes"
     );
 }

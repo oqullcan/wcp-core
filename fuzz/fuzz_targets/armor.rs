@@ -45,6 +45,12 @@ fuzz_target!(|data: &[u8]| {
                     let n = dearmor_into(data, &mut out2).expect("dearmor must agree");
                     assert_eq!(&out2[..n], bytes.as_slice());
                 }
+
+                // one byte short must fail with a length error, not panics
+                if !bytes.is_empty() {
+                    let mut small = vec![0u8; bytes.len() - 1];
+                    assert_eq!(dearmor_into(data, &mut small), Err(Error::BadLength));
+                }
             }
             Err(err) => assert!(documented(err), "undocumented from_armor error: {err:?}"),
         }

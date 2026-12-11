@@ -59,12 +59,8 @@ fuzz_target!(|data: &[u8]| {
     let _ = Psk::new(key, id);
 
     // fixed keypair and psk, then a valid suite-1 envelope
-    let Ok(kp) = KeyPair::from_ikm(&IKM) else {
-        return;
-    };
-    let Ok(psk) = Psk::new(&PSK_KEY, PSK_ID) else {
-        return;
-    };
+    let kp = KeyPair::from_ikm(&IKM).expect("fixed ikm must derive a key pair");
+    let psk = Psk::new(&PSK_KEY, PSK_ID).expect("fixed psk must parse");
 
     let info = b"fuzz";
     let aad = b"aad";

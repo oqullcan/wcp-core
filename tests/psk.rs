@@ -54,6 +54,27 @@ fn regenerate_psk_vector() {
     .unwrap();
 }
 
+// the constants above are the inputs of psk.txt; pin them to the file so a
+// hand edit of either side cannot pass.
+#[test]
+fn vector_constants_match_file() {
+    let data = include_str!("data/psk.txt");
+    let keys = KeyPair::from_ikm(&VECTOR_IKM).unwrap();
+    assert_eq!(
+        keys.private().as_seed(),
+        support::field(data, "sk").as_slice()
+    );
+    assert_eq!(&VECTOR_KEY[..], support::field(data, "psk").as_slice());
+    assert_eq!(VECTOR_ID, support::field(data, "psk_id").as_slice());
+
+    // rng, info, pt and aad are pinned by regenerating the envelope.
+    let psk = Psk::new(&VECTOR_KEY, VECTOR_ID).unwrap();
+    let inf = info(b"psk", b"vector").unwrap();
+    let mut rng = support::rng::Fixed::new(vec![VECTOR_RNG; 32]);
+    let enc = seal_psk_with_rng(&inf, keys.public(), &psk, b"hello psk", b"aad", &mut rng).unwrap();
+    assert_eq!(enc, support::field(data, "enc"));
+}
+
 #[test]
 fn psk_vector_opens_and_exports() {
     let data = include_str!("data/psk.txt");

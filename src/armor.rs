@@ -170,6 +170,7 @@ fn decode_into(text: &[u8], dec: &mut Decoder<'_>) -> Result<usize, Error> {
 /// assert_eq!(wcp_core::armor::from_armor(&text).unwrap(), b"hello");
 /// ```
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn to_armor(envelope: &[u8]) -> Result<alloc::string::String, Error> {
     use alloc::{string::String, vec};
 
@@ -185,6 +186,7 @@ pub fn to_armor(envelope: &[u8]) -> Result<alloc::string::String, Error> {
 /// returns [`Error::BadArmor`] for malformed armor. the allocation is bounded
 /// by the input text length, so this never returns [`Error::BadLength`].
 #[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
 pub fn from_armor(text: &str) -> Result<alloc::vec::Vec<u8>, Error> {
     use alloc::vec;
 

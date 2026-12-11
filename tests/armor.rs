@@ -1,5 +1,8 @@
 #![cfg(feature = "armor")]
 
+#[allow(dead_code)]
+mod support;
+
 use wcp_core::Error;
 use wcp_core::armor::{armor_into, armor_len, dearmor_into, from_armor, max_decoded_len, to_armor};
 
@@ -464,11 +467,7 @@ const FIXED_ARMOR: &str = concat!(
 );
 
 fn env_field(key: &str) -> Vec<u8> {
-    include_str!("data/env.txt")
-        .lines()
-        .filter_map(|line| line.split_once('='))
-        .find_map(|(name, value)| (name == key).then(|| hex::decode(value).unwrap()))
-        .unwrap_or_else(|| panic!("missing field {key}"))
+    support::field(include_str!("data/env.txt"), key)
 }
 
 #[test]

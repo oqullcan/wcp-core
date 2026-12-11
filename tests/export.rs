@@ -69,6 +69,30 @@ fn psk_variant() {
     export_psk(&inf, kp.private(), &psk, &bad, b"ctx", &mut b).unwrap();
 }
 
+#[test]
+fn oversized_export_buffer_is_rejected_without_touching_it() {
+    let kp = KeyPair::from_ikm(&[12; 32]).unwrap();
+    let inf = info(b"app", b"oversized-export").unwrap();
+    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+
+    let mut out = vec![0xa5; 1 << 16];
+    assert_eq!(
+        export(&inf, kp.private(), &env, b"ctx", &mut out),
+        Err(Error::BadLength)
+    );
+    assert!(out.iter().all(|&b| b == 0xa5));
+
+    let psk = Psk::new(&[13; 32], b"device-1").unwrap();
+    let psk_env = seal_psk(&inf, kp.public(), &psk, b"secret", b"").unwrap();
+
+    let mut out = vec![0x5a; 1 << 16];
+    assert_eq!(
+        export_psk(&inf, kp.private(), &psk, &psk_env, b"ctx", &mut out),
+        Err(Error::BadLength)
+    );
+    assert!(out.iter().all(|&b| b == 0x5a));
+}
+
 #[cfg(feature = "hybrid")]
 #[test]
 fn hybrid_variants() {

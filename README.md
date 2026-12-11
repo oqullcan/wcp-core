@@ -100,8 +100,9 @@ assert_eq!(plain, b"payload");
 hybrid variants) when the plaintext should be zeroized automatically on drop.
 
 keys can be derived from at least 32 bytes of ikm with `KeyPair::from_ikm`
-(64 recommended for suite 1, 32 for suite 2), or rebuilt from a seed with
-`KeyPair::from_seed`. private seeds are zeroized on drop.
+(suite 1; 64 bytes recommended) or `hybrid::KeyPair::from_ikm` (suite 2; 32
+bytes recommended), or rebuilt from a seed with `KeyPair::from_seed`. private
+seeds are zeroized on drop.
 
 ## key management
 
@@ -132,7 +133,12 @@ per deployment and per envelope.
 - base: `hybrid::seal`, `hybrid::seal_with_rng`, `hybrid::open`, `hybrid::export`
 - psk: `hybrid::seal_psk`, `hybrid::seal_psk_with_rng`, `hybrid::open_psk`,
   `hybrid::export_psk`
-- no alloc (`hybrid-inout`): `hybrid::seal_inout_with_rng`, `hybrid::open_inout`
+- no alloc (`hybrid-inout`): `hybrid::seal_inout_with_rng`, `hybrid::open_inout`,
+  `hybrid::export` (`export_psk` stays alloc-only)
+
+`hybrid::export` authenticates neither `enc` nor `ct`; use
+`hybrid::export_authenticated` (or call `hybrid::open` first) when the envelope
+is untrusted.
 
 as in base mode, the psk mode is not encoded in the envelope; bind it in
 `info` when mixing modes.
@@ -168,8 +174,8 @@ with `--features armor`, `armor_into` / `dearmor_into` wrap an envelope in a
 pem-like block (`-----BEGIN WCP ENCRYPTED FILE-----`), and `to_armor` /
 `from_armor` are the allocating helpers. armor is explicit: the library never
 auto-detects it, so dearmor before parsing. armor covers envelopes only, not
-key storage. `dearmor_into` writes as it decodes, so on error `out` may hold a
-partial plaintext prefix; do not read it.
+key storage. on error `dearmor_into` zeroes the decoded prefix; bytes past it
+are untouched. do not use `out` after an error.
 
 ## no alloc
 
@@ -257,8 +263,9 @@ factor maps to `Psk`.
   not bound to the envelope.
 - metadata hiding, replay protection, multi-recipient encryption and key file
   formats are out of scope.
-- suites `0x01` and `0x02` framing is pinned by local vectors, not by an
-  independent source.
+- no official hpkewg vector for suites `0x01` or `0x02`; hpke-rs/libcrux
+  second-implementation vectors exist in `tests/data/kat-*.txt`, and local
+  vectors pin the framing.
 - ciphertext length reveals plaintext length; no padding is applied.
 - the envelope reveals version, suite, and plaintext length.
 - the observer view is collected in the metadata table in the
@@ -319,9 +326,11 @@ the library only sees byte slices. the embedding application owns:
   asked for it.
 - stdin: allow at most one `-` across plaintext, recipient files and
   identity files; read it once, cap the size, and reject trailing data.
-- input caps: text key and recipient files 16 MiB, per-line 8 KiB, pem-style
-  keys 16 KiB, armor sniff window 1024 bytes. reject over-size input by
-  reading `N+1` bytes, never by truncating.
+- input caps: the host limits below are outer bounds. text key and recipient
+  files 16 MiB, per-line 8 KiB, pem-style keys 16 KiB, armor sniff window 1024
+  bytes. the library itself caps text key input at 64 KiB total and 4096 bytes
+  per line (`src/text.rs`). reject over-size input by reading `N+1` bytes,
+  never by truncating.
 - text input: strip crlf, and beware powershell mangling headers (bom,
   re-encoding, `>` redirection writing utf-16).
 - key files: skip `#` and empty lines, validate utf-8 on each non-comment

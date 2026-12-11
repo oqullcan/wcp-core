@@ -1,9 +1,19 @@
 #![cfg(feature = "std")]
 
+#[path = "support/rng.rs"]
+mod rng;
+
+use rng::Fixed;
 use wcp_core::{
     ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export,
-    info, info_into, open, open_inout, seal,
+    info, info_into, open, open_inout, seal, seal_with_rng,
 };
+
+// deterministic envelope so a failing assertion is reproducible.
+fn sealed(info: &[u8], keys: &KeyPair, pt: &[u8], aad: &[u8]) -> Vec<u8> {
+    let mut rng = Fixed::new(vec![0x5a; 32]);
+    seal_with_rng(info, keys.public(), pt, aad, &mut rng).unwrap()
+}
 
 #[test]
 fn roundtrip() {
@@ -17,18 +27,18 @@ fn roundtrip() {
 
 #[test]
 fn wrong_key() {
-    let a = KeyPair::generate();
-    let b = KeyPair::generate();
+    let a = KeyPair::from_ikm(&[1; 32]).unwrap();
+    let b = KeyPair::from_ikm(&[2; 32]).unwrap();
     let inf = info(b"app", b"ctx").unwrap();
-    let env = seal(&inf, a.public(), b"secret", b"").unwrap();
+    let env = sealed(&inf, &a, b"secret", b"");
     assert_eq!(open(&inf, b.private(), &env, b""), Err(Error::Crypto));
 }
 
 #[test]
 fn tampered_ct() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[3; 32]).unwrap();
     let inf = info(b"app", b"ctx").unwrap();
-    let mut env = seal(&inf, kp.public(), b"secret", b"aad").unwrap();
+    let mut env = sealed(&inf, &kp, b"secret", b"aad");
     let last = env.len() - 1;
     env[last] ^= 1;
     assert_eq!(open(&inf, kp.private(), &env, b"aad"), Err(Error::Crypto));
@@ -36,9 +46,9 @@ fn tampered_ct() {
 
 #[test]
 fn bad_header() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[4; 32]).unwrap();
     let inf = info(b"app", b"ctx").unwrap();
-    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"");
 
     let mut v = env.clone();
     v[0] = 2;
@@ -56,14 +66,8 @@ fn bad_header() {
 
 #[test]
 fn wrong_info_or_aad() {
-    let kp = KeyPair::generate();
-    let env = seal(
-        &info(b"app", b"ctx").unwrap(),
-        kp.public(),
-        b"secret",
-        b"aad",
-    )
-    .unwrap();
+    let kp = KeyPair::from_ikm(&[5; 32]).unwrap();
+    let env = sealed(&info(b"app", b"ctx").unwrap(), &kp, b"secret", b"aad");
     assert_eq!(
         open(&info(b"app", b"other").unwrap(), kp.private(), &env, b"aad"),
         Err(Error::Crypto)
@@ -84,9 +88,9 @@ fn deterministic_keys() {
 
 #[test]
 fn ikm_min_length() {
-    assert!(matches!(KeyPair::from_ikm(&[]), Err(Error::BadLength)));
-    assert!(matches!(KeyPair::from_ikm(&[1]), Err(Error::BadLength)));
-    assert!(matches!(KeyPair::from_ikm(&[1; 31]), Err(Error::BadLength)));
+    assert_eq!(KeyPair::from_ikm(&[]).err(), Some(Error::BadLength));
+    assert_eq!(KeyPair::from_ikm(&[1]).err(), Some(Error::BadLength));
+    assert_eq!(KeyPair::from_ikm(&[1; 31]).err(), Some(Error::BadLength));
     assert!(KeyPair::from_ikm(&[1; 32]).is_ok());
     assert!(KeyPair::from_ikm(&[1; 64]).is_ok());
     assert!(KeyPair::from_ikm(&[1; 4096]).is_ok());
@@ -95,22 +99,19 @@ fn ikm_min_length() {
 #[test]
 fn bad_key_length() {
     assert_eq!(PublicKey::from_bytes(&[0; 10]), Err(Error::BadLength));
-    assert!(matches!(
-        PrivateKey::from_seed(&[0; 10]),
-        Err(Error::BadLength)
-    ));
-    assert!(matches!(
-        KeyPair::from_seed(&[0; 10]),
-        Err(Error::BadLength)
-    ));
+    assert_eq!(
+        PrivateKey::from_seed(&[0; 10]).err(),
+        Some(Error::BadLength)
+    );
+    assert_eq!(KeyPair::from_seed(&[0; 10]).err(), Some(Error::BadLength));
     assert_eq!(PublicKey::from_bytes(&[0xff; 1184]), Err(Error::BadKey));
 }
 
 #[test]
 fn bad_enc() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[6; 32]).unwrap();
     let inf = info(b"app", b"ctx").unwrap();
-    let mut env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let mut env = sealed(&inf, &kp, b"secret", b"");
     for b in &mut env[HEADER_LEN..HEADER_LEN + ENC_LEN] {
         *b = 0xff;
     }
@@ -120,7 +121,7 @@ fn bad_enc() {
 #[cfg(not(feature = "hybrid"))]
 #[test]
 fn suite2_rejected_without_feature() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[7; 32]).unwrap();
     let inf = info(b"app", b"ctx").unwrap();
     let mut bytes = vec![VERSION, 2];
     bytes.extend_from_slice(&[0u8; 1120 + 16]);
@@ -129,9 +130,9 @@ fn suite2_rejected_without_feature() {
 
 #[test]
 fn oversized_inputs() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[8; 32]).unwrap();
     let inf = info(b"app", b"ctx").unwrap();
-    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"");
 
     let mut big = env.clone();
     big.extend_from_slice(&[0u8; 1 << 16]);
@@ -163,14 +164,14 @@ fn oversized_inputs() {
 
 #[test]
 fn info_at_u16_max_roundtrips() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[9; 32]).unwrap();
     let prefix = b"app";
     // the info string is u16 length-prefixed, so exactly u16::MAX bytes is the cap.
     let context = vec![0u8; u16::MAX as usize - 2 - prefix.len()];
     let inf = info(prefix, &context).unwrap();
     assert_eq!(inf.len(), u16::MAX as usize);
 
-    let env = seal(&inf, kp.public(), b"secret", b"aad").unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"aad");
     assert_eq!(open(&inf, kp.private(), &env, b"aad").unwrap(), b"secret");
 
     // one byte past the cap is rejected.
@@ -183,7 +184,7 @@ fn concurrent_open_and_export() {
     let kp = KeyPair::from_ikm(&[5; 32]).unwrap();
     let inf = info(b"app", b"concurrent").unwrap();
     let pt = b"shared plaintext";
-    let env = seal(&inf, kp.public(), pt, b"aad").unwrap();
+    let env = sealed(&inf, &kp, pt, b"aad");
 
     let mut expected = [0u8; 32];
     export(&inf, kp.private(), &env, b"ctx", &mut expected).unwrap();
@@ -208,11 +209,12 @@ fn concurrent_open_and_export() {
 
 #[test]
 fn failed_open_leaves_no_plaintext() {
-    // canary: relies on the aead checking the tag before decrypting
+    // open_inout zeroizes `out` on any failure, so a failed open can never
+    // leave plaintext in the caller's buffer.
     let kp = KeyPair::from_ikm(&[3; 32]).unwrap();
     let inf = info(b"app", b"buffer").unwrap();
     let pt = b"top secret plaintext";
-    let env = seal(&inf, kp.public(), pt, b"").unwrap();
+    let env = sealed(&inf, &kp, pt, b"");
 
     let mut bad = env.clone();
     let last = bad.len() - 1;
@@ -233,7 +235,7 @@ fn failed_open_leaves_no_plaintext() {
 fn export_is_deterministic() {
     let kp = KeyPair::from_ikm(&[3; 32]).unwrap();
     let inf = info(b"app", b"export").unwrap();
-    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"");
 
     let mut a = [0u8; 32];
     let mut b = [0u8; 32];
@@ -262,9 +264,9 @@ fn export_is_deterministic() {
 
 #[test]
 fn suite_accessor_default() {
-    let kp = KeyPair::generate();
+    let kp = KeyPair::from_ikm(&[10; 32]).unwrap();
     let inf = info(b"app", b"suite").unwrap();
-    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"");
     let parsed = Envelope::parse(&env).unwrap();
     assert_eq!(parsed.suite(), SUITE);
     assert!(!parsed.is_hybrid());
@@ -273,15 +275,16 @@ fn suite_accessor_default() {
 #[cfg(feature = "hybrid-inout")]
 #[test]
 fn suite_accessor_hybrid() {
-    let kp = wcp_core::hybrid::KeyPair::generate();
+    let kp = wcp_core::hybrid::KeyPair::from_ikm(&[11; 32]).unwrap();
     let inf = info(b"app", b"suite").unwrap();
-    let env = wcp_core::hybrid::seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let mut rng = Fixed::new(vec![0x5b; 32]);
+    let env = wcp_core::hybrid::seal_with_rng(&inf, kp.public(), b"secret", b"", &mut rng).unwrap();
     let parsed = Envelope::parse(&env).unwrap();
     assert_eq!(parsed.suite(), wcp_core::hybrid::SUITE);
     assert!(parsed.is_hybrid());
 
     // a default-suite envelope in the same build is still not hybrid.
-    let kp = KeyPair::generate();
-    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+    let kp = KeyPair::from_ikm(&[12; 32]).unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"");
     assert!(!Envelope::parse(&env).unwrap().is_hybrid());
 }

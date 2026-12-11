@@ -66,12 +66,9 @@ fuzz_target!(|data: &[u8]| {
     let aad_len = (data[1] as usize % rest.len().max(1)).min(rest.len());
     let (aad, env) = rest.split_at(aad_len);
 
-    let Ok(kp) = KeyPair::from_ikm(&IKM) else {
-        return;
-    };
-    let Ok(hsk) = wcp_core::hybrid::PrivateKey::from_seed(&HYBRID_SEED) else {
-        return;
-    };
+    let kp = KeyPair::from_ikm(&IKM).expect("fixed ikm must derive a key pair");
+    let hsk = wcp_core::hybrid::PrivateKey::from_seed(&HYBRID_SEED)
+        .expect("fixed hybrid seed must parse");
 
     if let Ok(parsed) = Envelope::parse(env) {
         assert_eq!(parsed.metadata().total, env.len());

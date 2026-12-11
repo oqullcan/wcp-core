@@ -7,17 +7,32 @@ mod support;
 
 use support::field;
 
-// every tests/data/*.txt must be consumed by a known check or explicitly
+// every file in tests/data/ must be consumed by a known check or explicitly
 // listed as unhandled, so a new vector file cannot be silently ignored.
 const HANDLED: &[(&str, &str)] = &[
     ("env.txt", "env_vector_schema"),
     ("psk.txt", "psk_vector_schema"),
-    ("hybrid.txt", "hybrid_vector_schema (feature hybrid)"),
     ("kat-base.txt", "tests/kat.rs"),
-    ("kat-hybrid.txt", "tests/kat.rs (feature hybrid)"),
     ("negative.txt", "tests/corpus.rs"),
 ];
 const UNHANDLED: &[&str] = &[];
+
+// files consumed only when a feature is on: (file, check, feature enabled).
+// they are always accounted for, and required to exist when the feature is on.
+fn gated_handled() -> &'static [(&'static str, &'static str, bool)] {
+    &[
+        (
+            "hybrid.txt",
+            "hybrid_vector_schema",
+            cfg!(feature = "hybrid"),
+        ),
+        (
+            "kat-hybrid.txt",
+            "tests/kat.rs (feature hybrid)",
+            cfg!(feature = "hybrid"),
+        ),
+    ]
+}
 
 #[test]
 fn every_data_file_is_accounted_for() {
@@ -31,12 +46,12 @@ fn every_data_file_is_accounted_for() {
                 .into_string()
                 .expect("utf-8 file name")
         })
-        .filter(|name| name.ends_with(".txt"))
         .collect();
     found.sort();
 
     for name in &found {
-        let handled = HANDLED.iter().any(|(file, _)| file == name);
+        let handled = HANDLED.iter().any(|(file, _)| file == name)
+            || gated_handled().iter().any(|(file, _, _)| file == name);
         assert!(
             handled || UNHANDLED.contains(&name.as_str()),
             "tests/data/{name} is neither consumed by a schema check nor listed as unhandled"
@@ -47,6 +62,14 @@ fn every_data_file_is_accounted_for() {
             found.iter().any(|file| file == name),
             "tests/data/{name} is listed as handled but missing"
         );
+    }
+    for (name, _, enabled) in gated_handled() {
+        if *enabled {
+            assert!(
+                found.iter().any(|file| file == name),
+                "tests/data/{name} is gated on an enabled feature but missing"
+            );
+        }
     }
 }
 

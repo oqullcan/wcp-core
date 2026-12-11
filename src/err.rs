@@ -34,7 +34,9 @@ pub enum Error {
     /// deliberately merges wrong key, bad tag, wrong aad and tampering, so the
     /// error cannot be used as a decryption oracle.
     ///
-    /// `export` failures are not authentication.
+    /// also carries hpke failures with no more specific variant, so it is not
+    /// always an authentication failure. `export` failures are not
+    /// authentication.
     Crypto,
     // new variants go at the end: inserting one earlier shifts the implicit
     // discriminants of the variants after it, which is a breaking change.
@@ -55,21 +57,24 @@ pub enum Error {
 }
 
 impl Error {
-    /// whether the error is an authentication failure.
+    /// whether the error may be an authentication failure.
     ///
-    /// true only for [`Error::Crypto`]: the envelope may be wrong or tampered.
-    /// the error deliberately does not say which. `Crypto` also carries hpke
-    /// errors that have no more specific variant (such as a reached message
-    /// limit), so true means "possibly authentication", never a certainty.
+    /// true for [`Error::Crypto`] and [`Error::BadSignature`]. this is
+    /// conservative: true means "may be authentication", never a certainty.
+    /// `Crypto` also carries hpke failures that have no more specific variant
+    /// (such as a reached message limit or a validation error), so it can be
+    /// true for failures that are not authentication. false means the error is
+    /// certainly not an authentication failure.
     ///
     /// # Examples
     ///
     /// ```
     /// assert!(wcp_core::Error::Crypto.is_authentication());
+    /// assert!(wcp_core::Error::BadSignature.is_authentication());
     /// assert!(!wcp_core::Error::BadVersion.is_authentication());
     /// ```
     pub const fn is_authentication(self) -> bool {
-        matches!(self, Self::Crypto)
+        matches!(self, Self::Crypto | Self::BadSignature)
     }
 
     /// stable machine-readable code.
@@ -117,15 +122,21 @@ impl fmt::Display for Error {
 impl From<hpke::HpkeError> for Error {
     fn from(e: hpke::HpkeError) -> Self {
         match e {
-            // export buffer too large: a length problem, not authentication
+            // length problems, not authentication
             hpke::HpkeError::KdfOutputTooLong => Self::BadLength,
-            // wrong key, bad tag or tampering
-            hpke::HpkeError::OpenError | hpke::HpkeError::SealError => Self::Crypto,
-            // no more specific variant fits. message limit reached is not
-            // authentication, but it cannot happen here (every operation uses a
-            // fresh hpke context), and BadLength would be misleading, so it
-            // stays Crypto.
-            _ => Self::Crypto,
+            hpke::HpkeError::IncorrectInputLength(_, _) => Self::BadLength,
+            // malformed psk bundle
+            hpke::HpkeError::InvalidPskBundle => Self::BadPsk,
+            // open, seal, encap, decap and validation failures, plus the
+            // message limit: no more specific variant fits, so all are Crypto.
+            // some are not authentication failures; is_authentication() is
+            // conservative and may still return true for them.
+            hpke::HpkeError::OpenError => Self::Crypto,
+            hpke::HpkeError::SealError => Self::Crypto,
+            hpke::HpkeError::EncapError => Self::Crypto,
+            hpke::HpkeError::DecapError => Self::Crypto,
+            hpke::HpkeError::ValidationError => Self::Crypto,
+            hpke::HpkeError::MessageLimitReached => Self::Crypto,
         }
     }
 }

@@ -19,11 +19,18 @@ const HYBRID_IKM: [u8; 32] = [0x66; 32];
 #[cfg(feature = "hybrid")]
 const HYBRID_RNG: u8 = 0x77;
 
+// the suite-1 psk vector, mirroring the constants in tests/psk.rs (which
+// asserts they match psk.txt): ikm 0x33, psk key 0x44, id "device-1", rng 0x55.
+const PSK_IKM: [u8; 32] = [0x33; 32];
+const PSK_KEY: [u8; 32] = [0x44; 32];
+const PSK_ID: &[u8] = b"device-1";
+const PSK_RNG: u8 = 0x55;
+
 fn hex(bytes: &[u8]) -> String {
     hex::encode(bytes)
 }
 
-fn generate() -> (String, String) {
+fn generate() -> (String, String, String) {
     let env_data = include_str!("data/env.txt");
     let sk = field(env_data, "sk");
     let info = field(env_data, "info");
@@ -70,7 +77,37 @@ fn generate() -> (String, String) {
     #[cfg(not(feature = "hybrid"))]
     let hybrid = String::new();
 
-    (env, hybrid)
+    let keys = wcp_core::KeyPair::from_ikm(&PSK_IKM).unwrap();
+    let psk = wcp_core::Psk::new(&PSK_KEY, PSK_ID).unwrap();
+    let info = wcp_core::info(b"psk", b"vector").unwrap();
+    let pt = b"hello psk";
+    let aad = b"aad";
+    let mut rng = Fixed::new(vec![PSK_RNG; 32]);
+    let enc = wcp_core::seal_psk_with_rng(&info, keys.public(), &psk, pt, aad, &mut rng).unwrap();
+
+    let psk_vector = format!(
+        "# local psk envelope vector, suite 0x01\n\
+         # generated with fixed ikm 0x33, psk key 0x44 x32, psk id \"device-1\", fixed rng 0x55\n\
+         # info=info(b\"psk\", b\"vector\"), pt=b\"hello psk\", aad=b\"aad\"\n\
+         sk={}\n\
+         pk={}\n\
+         psk={}\n\
+         psk_id={}\n\
+         info={}\n\
+         aad={}\n\
+         pt={}\n\
+         enc={}\n",
+        hex(keys.private().as_seed()),
+        hex(keys.public().as_bytes()),
+        hex(&PSK_KEY),
+        hex(PSK_ID),
+        hex(&info),
+        hex(aad),
+        hex(pt),
+        hex(&enc),
+    );
+
+    (env, hybrid, psk_vector)
 }
 
 #[test]
@@ -79,11 +116,16 @@ fn vectors_are_up_to_date() {
     // a windows checkout can turn the committed files into crlf, while the
     // generator always writes lf; compare normalized so only real drift fails.
     let committed = |s: &str| s.replace("\r\n", "\n");
-    let (env, hybrid) = generate();
+    let (env, hybrid, psk) = generate();
     assert_eq!(
         env,
         committed(include_str!("data/env.txt")),
         "tests/data/env.txt is stale; run `cargo test --all-features --test vectors_drift -- --ignored`"
+    );
+    assert_eq!(
+        psk,
+        committed(include_str!("data/psk.txt")),
+        "tests/data/psk.txt is stale; run `cargo test --all-features --test vectors_drift -- --ignored`"
     );
     #[cfg(feature = "hybrid")]
     assert_eq!(
@@ -97,10 +139,15 @@ fn vectors_are_up_to_date() {
 #[ignore = "rewrites the committed vectors"]
 #[cfg_attr(not(feature = "hybrid"), allow(unused_variables))]
 fn regenerate() {
-    let (env, hybrid) = generate();
+    let (env, hybrid, psk) = generate();
     std::fs::write(
         concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/env.txt"),
         env,
+    )
+    .unwrap();
+    std::fs::write(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/psk.txt"),
+        psk,
     )
     .unwrap();
     #[cfg(feature = "hybrid")]

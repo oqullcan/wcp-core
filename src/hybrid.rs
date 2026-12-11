@@ -19,7 +19,7 @@ use crate::{Error, Suite};
 use alloc::vec::Vec;
 
 /// suite id: x-wing (x25519 + ml-kem-768) / shake128 / aes-gcm-128.
-pub const SUITE: u8 = 2;
+pub const SUITE: u8 = crate::XWING_SUITE;
 
 /// public key length in bytes.
 pub const PUBLIC_LEN: usize = 1216;
@@ -56,6 +56,8 @@ pub(crate) type Kem = hpke::kem::XWingRejectNonContrib;
 pub struct PublicKey([u8; PUBLIC_LEN]);
 
 /// private seed.
+///
+/// the seed is zeroized on drop.
 ///
 /// # Examples
 ///
@@ -332,6 +334,11 @@ pub fn open_owned(
 
 /// export a secret from an envelope.
 ///
+/// the hpke exporter authenticates neither `enc` nor `ct`. tampering with
+/// `enc` silently changes the derived secret (it feeds decapsulation), and
+/// `ct` is not checked at all. `aad` is ignored too. use
+/// [`export_authenticated`] when the envelope must be verified first.
+///
 /// # Examples
 ///
 /// ```
@@ -359,10 +366,10 @@ pub fn export(
 
 /// export a secret from an envelope after authenticating it.
 ///
-/// [`export`] does not authenticate the envelope: a tampered one silently
-/// yields a different secret. this variant first opens the envelope with
-/// [`open_owned`] (aad `b""`) and drops the zeroized plaintext, then calls
-/// [`export`]. the cost is one extra open.
+/// [`export`] does not authenticate the envelope: tampering with `enc`
+/// silently yields a different secret and `ct` is not checked. this variant
+/// first opens the envelope with [`open_owned`] (aad `b""`) and drops the
+/// zeroized plaintext, then calls [`export`]. the cost is one extra open.
 ///
 /// use [`export`] directly when you have already opened the envelope, to
 /// avoid opening it twice.

@@ -206,7 +206,13 @@ tag, so a tampered envelope or wrong key yields a different secret instead of
 an error. it also does not validate the envelope's mode or psk, so exporting a
 psk envelope in base mode (or with the wrong psk) succeeds with a different
 secret. call `open` first when authenticity matters, and never use export as
-a substitute for it.
+a substitute for it. `export_authenticated` opens the envelope first and is the
+safe variant for untrusted input.
+
+the export output buffer: an `out` longer than `u16::MAX` is rejected with
+`bad_length` before anything is written (the buffer is untouched). if the hpke
+exporter itself fails, `out` is zeroed. either way `out` must not be used after
+an error.
 
 base mode gives no sender authentication.
 
@@ -214,7 +220,9 @@ base mode gives no sender authentication.
 
 `seal_psk` and `open_psk` use hpke psk mode with a caller-provided `Psk`
 (key and id). key and id must be non-empty, and the key must carry at least
-32 bytes of entropy.
+32 bytes of entropy. a key or id longer than `u16::MAX` is `bad_length` and is
+checked first; an invalid bundle, an empty field or a key under 32 bytes is
+`bad_psk`.
 
 the mode is not encoded in the envelope. bind the mode in `info` or `aad` when
 an application mixes modes. opening with the wrong mode, key or id fails with
@@ -230,6 +238,9 @@ use suite `0x02`. `hybrid-inout` enables the same suite for the inout, export
 and key apis without `alloc`; `hybrid` implies it. the kem is x-wing: x25519
 combined with ml-kem-768, using the variant that rejects non-contributory
 x25519 input.
+
+`hybrid::export` authenticates neither `enc` nor `ct`; `hybrid::export_authenticated`
+opens first when authenticity matters. `export_psk` stays alloc-only.
 
 this is x-wing as implemented by hpke 0.15.2 (draft-connolly-cfrg-xwing-kem-06,
 kem id `0x647a`), not rfc 10024's X25519MLKEM768 combiner. both combine
@@ -295,17 +306,20 @@ humans and may change.
 | --- | --- | --- |
 | `bad_version` | envelope version is not `0x01` | `bad version` |
 | `bad_suite` | suite id is unknown to this build | `bad suite` |
-| `bad_length` | buffer, key, info, psk or export length is wrong | `bad length` |
+| `bad_length` | buffer, key, info, psk key or id longer than `u16::MAX`, or export length is wrong | `bad length` |
 | `too_large` | envelope plaintext would exceed a caller-provided cap | `too large` |
 | `bad_key` | key bytes are malformed | `bad key` |
 | `bad_armor` | armor text is malformed: markers, line length, charset, padding, trailing bits or trailing data | `bad armor` |
-| `bad_psk` | psk key or id is empty or too long, or the key is under 32 bytes | `bad psk` |
+| `bad_psk` | psk bundle is invalid (empty key or id), or the key is under 32 bytes | `bad psk` |
 | `bad_signature` | ml-dsa signature verification failed | `bad signature` |
 | `crypto` | open or seal failed: wrong key, bad tag, wrong aad or tampering, merged on purpose | `crypto error` |
 
-`crypto` is the only code for which `is_authentication()` is true, and even
-there it means "possibly authentication": it also covers hpke errors with no
-more specific variant.
+`is_authentication()` is true for `crypto` and `bad_signature`. it is
+conservative: true means the failure may be an authentication failure, not
+that it is one. `crypto` also covers hpke errors with no more specific variant
+(message limit, validation, encap and decap), so it can be true for
+non-authentication failures. false means the code is never an authentication
+failure.
 
 no panic on untrusted input: envelope, key, info and psk lengths are checked
 before they reach hpke.
@@ -323,8 +337,8 @@ before they reach hpke.
 | tag | 16 bytes |
 | header | 2 bytes |
 
-- envelope length is attacker-controlled. `open` and `seal` allocate
-  proportionally to it; use the inout api for bounded memory.
+- envelope length is attacker-controlled. `open` allocates proportionally to
+  the envelope, `seal` to the plaintext; use the inout api for bounded memory.
 - the `u16` caps are wire limits, not recommended sizes. use a 32-byte psk key
   and short ids and contexts.
 
