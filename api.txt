@@ -125,6 +125,7 @@ pub fn wcp_core::hybrid::PrivateKey::to_text(&self) -> alloc::string::String
 pub fn wcp_core::hybrid::PrivateKey::to_text_into(&self, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 impl core::ops::drop::Drop for wcp_core::hybrid::PrivateKey
 pub fn wcp_core::hybrid::PrivateKey::drop(&mut self)
+impl zeroize::ZeroizeOnDrop for wcp_core::hybrid::PrivateKey
 pub struct wcp_core::hybrid::PublicKey(_)
 impl wcp_core::hybrid::PublicKey
 pub fn wcp_core::hybrid::PublicKey::as_bytes(&self) -> &[u8]
@@ -180,6 +181,7 @@ pub fn wcp_core::key::PrivateKey::to_text(&self) -> alloc::string::String
 pub fn wcp_core::key::PrivateKey::to_text_into(&self, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 impl core::ops::drop::Drop for wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::drop(&mut self)
+impl zeroize::ZeroizeOnDrop for wcp_core::key::PrivateKey
 pub struct wcp_core::key::PublicKey(_)
 impl wcp_core::key::PublicKey
 pub fn wcp_core::key::PublicKey::as_bytes(&self) -> &[u8]
@@ -294,6 +296,7 @@ pub fn wcp_core::key::PrivateKey::to_text(&self) -> alloc::string::String
 pub fn wcp_core::key::PrivateKey::to_text_into(&self, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
 impl core::ops::drop::Drop for wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::drop(&mut self)
+impl zeroize::ZeroizeOnDrop for wcp_core::key::PrivateKey
 pub struct wcp_core::Psk<'a>
 impl<'a> wcp_core::env::Psk<'a>
 pub fn wcp_core::env::Psk<'a>::id(&self) -> &'a [u8]

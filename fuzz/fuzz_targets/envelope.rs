@@ -6,6 +6,14 @@ use wcp_core::{Envelope, Error, HEADER_LEN, KeyPair, TAG_LEN, open, open_inout};
 const IKM: [u8; 64] = [0x51; 64];
 const HYBRID_SEED: [u8; 32] = [0x52; 32];
 
+// open can only fail with these documented variants when the keys are valid
+fn documented(err: Error) -> bool {
+    matches!(
+        err,
+        Error::BadVersion | Error::BadSuite | Error::BadLength | Error::BadKey | Error::Crypto
+    )
+}
+
 fn enc_len(suite: u8) -> usize {
     match suite {
         wcp_core::SUITE => wcp_core::ENC_LEN,
@@ -72,8 +80,12 @@ fuzz_target!(|data: &[u8]| {
 
     let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
     let mut out = vec![0u8; 4096];
-    let _ = open_inout(info, kp.private(), env, aad, &mut aad_buf, &mut out);
-    let _ = open(info, kp.private(), env, aad);
+    if let Err(err) = open_inout(info, kp.private(), env, aad, &mut aad_buf, &mut out) {
+        assert!(documented(err), "undocumented open_inout error: {err:?}");
+    }
+    if let Err(err) = open(info, kp.private(), env, aad) {
+        assert!(documented(err), "undocumented open error: {err:?}");
+    }
 
     // occasionally force the suite byte to 2 to reach the hybrid branch
     if data[0] & 1 == 0 && env.len() >= HEADER_LEN {
@@ -91,8 +103,14 @@ fuzz_target!(|data: &[u8]| {
 
         let mut aad_buf = vec![0u8; HEADER_LEN + aad.len()];
         let mut out = vec![0u8; 4096];
-        let _ = open_inout(info, kp.private(), &forced, aad, &mut aad_buf, &mut out);
-        let _ = open(info, kp.private(), &forced, aad);
-        let _ = wcp_core::hybrid::open(info, &hsk, &forced, aad);
+        if let Err(err) = open_inout(info, kp.private(), &forced, aad, &mut aad_buf, &mut out) {
+            assert!(documented(err), "undocumented open_inout error: {err:?}");
+        }
+        if let Err(err) = open(info, kp.private(), &forced, aad) {
+            assert!(documented(err), "undocumented open error: {err:?}");
+        }
+        if let Err(err) = wcp_core::hybrid::open(info, &hsk, &forced, aad) {
+            assert!(documented(err), "undocumented hybrid open error: {err:?}");
+        }
     }
 });

@@ -5,8 +5,8 @@ mod support;
 use support::field;
 
 use wcp_core::{
-    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PUBLIC_LEN, PrivateKey, PublicKey, TAG_LEN,
-    open, open_inout,
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PUBLIC_LEN, PrivateKey, Psk, PublicKey, TAG_LEN,
+    info, open, open_inout, open_psk, seal_psk,
 };
 
 #[cfg(feature = "hybrid")]
@@ -180,6 +180,54 @@ fn parse_boundary_table() {
     for (name, bytes, expected) in cases {
         assert_eq!(Envelope::parse(&bytes).unwrap_err(), expected, "{name}");
     }
+}
+
+#[test]
+fn psk_min_length_boundaries() {
+    let sk = PrivateKey::from_seed(&field(ENV, "sk")).unwrap();
+    let pk = PublicKey::from_bytes(&field(ENV, "pk")).unwrap();
+    let inf = field(ENV, "info");
+    let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+    let env = seal_psk(&inf, &pk, &psk, b"payload", b"").unwrap();
+    let min = HEADER_LEN + ENC_LEN + TAG_LEN;
+
+    // every length around the minimum: BadLength below it, Crypto once the
+    // envelope parses (the ciphertext is then too short to authenticate).
+    for cut in 0..=min + 1 {
+        let expected = if cut < min {
+            Error::BadLength
+        } else {
+            Error::Crypto
+        };
+        assert_eq!(
+            open_psk(&inf, &sk, &psk, &env[..cut], b""),
+            Err(expected),
+            "psk cut {cut}"
+        );
+    }
+
+    // the untruncated envelope opens, so the sweep above is about length only.
+    assert_eq!(open_psk(&inf, &sk, &psk, &env, b"").unwrap(), b"payload");
+}
+
+#[test]
+fn psk_info_at_u16_max() {
+    let sk = PrivateKey::from_seed(&field(ENV, "sk")).unwrap();
+    let pk = PublicKey::from_bytes(&field(ENV, "pk")).unwrap();
+    let psk = Psk::new(&[0x43; 32], b"device-1").unwrap();
+    let prefix = b"app";
+
+    // the info string is u16 length-prefixed, so exactly u16::MAX bytes is the cap.
+    let context = vec![0u8; u16::MAX as usize - 2 - prefix.len()];
+    let inf = info(prefix, &context).unwrap();
+    assert_eq!(inf.len(), u16::MAX as usize);
+
+    let env = seal_psk(&inf, &pk, &psk, b"secret", b"").unwrap();
+    assert_eq!(open_psk(&inf, &sk, &psk, &env, b"").unwrap(), b"secret");
+
+    // one byte past the cap is rejected on the psk path too.
+    let long = vec![0u8; u16::MAX as usize + 1];
+    assert_eq!(open_psk(&long, &sk, &psk, &env, b""), Err(Error::BadLength));
 }
 
 #[test]

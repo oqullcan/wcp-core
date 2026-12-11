@@ -1,25 +1,32 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use wcp_core::{Envelope, TAG_LEN, VERSION, info_into};
+use wcp_core::{Envelope, Error, TAG_LEN, VERSION, info_into};
 
 fuzz_target!(|data: &[u8]| {
-    if let Ok(env) = Envelope::parse(data) {
-        assert_eq!(env.version(), VERSION);
-        assert!(env.ct().len() >= TAG_LEN);
-        let _ = env.suite();
-        let _ = env.enc().len();
-        let _ = env.ct().len();
+    match Envelope::parse(data) {
+        Ok(env) => {
+            assert_eq!(env.version(), VERSION);
+            assert!(env.ct().len() >= TAG_LEN);
+            let _ = env.suite();
+            let _ = env.enc().len();
+            let _ = env.ct().len();
 
-        let meta = env.metadata();
-        assert_eq!(meta.total, data.len());
-        assert_eq!(meta.enc_len, env.enc().len());
-        assert_eq!(meta.ct_len, env.ct().len());
-        assert_eq!(meta.overhead + meta.payload_len, meta.total);
+            let meta = env.metadata();
+            assert_eq!(meta.total, data.len());
+            assert_eq!(meta.enc_len, env.enc().len());
+            assert_eq!(meta.ct_len, env.ct().len());
+            assert_eq!(meta.overhead + meta.payload_len, meta.total);
 
-        // a successful parse must round-trip exactly
-        assert_eq!(env.encode(), data);
-        assert_eq!(Envelope::parse(&env.encode()).unwrap(), env);
+            // a successful parse must round-trip exactly
+            assert_eq!(env.encode(), data);
+            assert_eq!(Envelope::parse(&env.encode()).unwrap(), env);
+        }
+        // parse has three documented failure variants and no others
+        Err(err) => assert!(
+            matches!(err, Error::BadVersion | Error::BadSuite | Error::BadLength),
+            "undocumented parse error: {err:?}"
+        ),
     }
 
     let mut buf = [0u8; 64];

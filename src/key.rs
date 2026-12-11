@@ -40,6 +40,8 @@ impl Drop for PrivateKey {
     }
 }
 
+impl zeroize::ZeroizeOnDrop for PrivateKey {}
+
 impl PublicKey {
     /// parse a public key.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {

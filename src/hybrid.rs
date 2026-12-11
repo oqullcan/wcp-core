@@ -75,6 +75,8 @@ impl Drop for PrivateKey {
     }
 }
 
+impl zeroize::ZeroizeOnDrop for PrivateKey {}
+
 impl PublicKey {
     /// parse a public key.
     ///

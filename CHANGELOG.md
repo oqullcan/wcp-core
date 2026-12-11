@@ -22,6 +22,10 @@
   never opens; sweep the parse benchmark over envelope sizes.
 - add an inspect example and a text fuzz target; fail ci on a dirty tree and
   run the alloc-only tests.
+- implement `ZeroizeOnDrop` for the private key types and assert a payload
+  digest in the negative corpus.
+- version the negative corpus format and make the vector parsers ignore
+  unknown keys.
 - refine the passphrase and terminal host contract and the passphrase example.
 - the corpus driver reports every failing case at once.
 - add a negative vector corpus driving every api surface.

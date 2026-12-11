@@ -60,6 +60,11 @@ library. `kat-base.txt` and `kat-hybrid.txt` are from hpke-rs/libcrux (see
 above). one `key=value` per line, values hex, `#` comments and blank lines
 allowed.
 
+parsing is strict for known keys and forward-compatible for unknown ones: a
+duplicate known key or a malformed line (no `=`, bad hex) is an error, while an
+unknown `key=value` is ignored so an older consumer can read a newer vector
+file.
+
 `tests/data/env.txt` (suite `0x01`):
 
 - `sk` 64-byte hex private seed
@@ -85,6 +90,7 @@ behavior. it drives every public envelope api with one expected outcome per
 case (`tests/corpus.rs`). one group per case, `key=value` lines, values hex,
 `#` comments and blank lines allowed:
 
+- `format` file metadata, required exactly once, value must be `1`
 - `case` case name, unique in the file; starts a new group
 - `bytes` full envelope bytes; may be empty for the empty-input case
 - `sk` optional 64-byte suite-1 private seed; defaults to the seed in `env.txt`
@@ -92,9 +98,11 @@ case (`tests/corpus.rs`). one group per case, `key=value` lines, values hex,
 - `aad` optional associated data; defaults to empty
 - `expect` one of `bad_version`, `bad_suite`, `bad_length`, `crypto`, `ok`
 
-unknown keys, duplicate keys within a group, and duplicate case names are
-errors. for `bad_version`, `bad_suite` and `bad_length` the driver asserts that
-`Envelope::parse`, `open` and `open_inout` all return that exact error. for
+a missing or unknown `format`, duplicate keys of known keys within a group, and
+duplicate case names are errors. unknown keys are ignored for forward
+compatibility; a malformed line is still an error. for `bad_version`,
+`bad_suite` and `bad_length` the driver asserts that `Envelope::parse`, `open`
+and `open_inout` all return that exact error. for
 `crypto` it asserts that the envelope parses, `open` and `open_inout` both fail
 with `crypto`, and `open_inout` leaves its output zeroed. for `ok` it asserts a
 successful open on both paths. whenever parsing succeeds, `metadata` is checked
@@ -102,3 +110,10 @@ against the parsed envelope and `Envelope::encode` must reproduce the input.
 
 `cross_suite` is skipped when `hybrid-inout` is enabled: suite 2 then parses,
 and the case only pins the default-build rejection.
+
+## payload digest
+
+`payload=<sha256 hex>` is asserted by `tests/corpus.rs` when present: for `ok`
+cases it is the sha-256 of the plaintext returned by `open`, and for `crypto`
+failures it is the sha-256 of the zeroized output buffer. it uses `sha2` as a
+dev-dependency only.

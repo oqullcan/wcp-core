@@ -7,7 +7,8 @@ mod support;
 
 use support::field;
 
-// every line must be empty, a comment, or a unique known `key=value`.
+// every line must be empty, a comment, or a `key=value`. unknown keys are
+// ignored for forward compatibility; known keys must be unique.
 fn assert_known_lines(data: &str, known: &[&str]) {
     let mut seen: Vec<&str> = Vec::new();
     for (n, line) in data.lines().enumerate() {
@@ -17,7 +18,9 @@ fn assert_known_lines(data: &str, known: &[&str]) {
         let (key, _) = line
             .split_once('=')
             .unwrap_or_else(|| panic!("line {} is not key=value: {line}", n + 1));
-        assert!(known.contains(&key), "unknown key {key} on line {}", n + 1);
+        if !known.contains(&key) {
+            continue;
+        }
         assert!(
             !seen.contains(&key),
             "duplicate key {key} on line {}",

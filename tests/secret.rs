@@ -3,6 +3,34 @@
 use wcp_core::{Error, KeyPair, Psk, Zeroizing, info, open_owned, open_psk_owned, seal, seal_psk};
 use zeroize::Zeroize;
 
+/// records zeroization through a shared flag.
+struct Probe(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Zeroize for Probe {
+    fn zeroize(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn zeroizing_wipes_on_drop() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    // the flag observes the type's documented drop behavior without reading
+    // freed memory: dropping `Zeroizing` must call `Zeroize` on its value.
+    let flag = Arc::new(AtomicBool::new(false));
+    {
+        let value = Zeroizing::new(Probe(Arc::clone(&flag)));
+        assert!(!flag.load(Ordering::SeqCst));
+        drop(value);
+    }
+    assert!(
+        flag.load(Ordering::SeqCst),
+        "Zeroizing did not zeroize on drop"
+    );
+}
+
 #[test]
 fn open_owned_returns_plaintext() {
     let keys = KeyPair::generate();

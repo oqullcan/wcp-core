@@ -63,26 +63,41 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo run --example signed --features sig
         if: matrix.toolchain == 'stable'
-      - run: cargo check --no-default-features
-        if: matrix.toolchain == 'stable'
-      - run: cargo test --no-default-features
-        if: matrix.toolchain == 'stable'
-      # alloc-only integration tests (e.g. tests/kat.rs) are gated on alloc,
-      # so they never run under --no-default-features alone.
-      - run: cargo test --no-default-features --features alloc
-        if: matrix.toolchain == 'stable'
-      - run: cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
-        if: matrix.toolchain == 'stable'
-      - run: cargo check --no-default-features --features wasm --target wasm32-wasip1
-        if: matrix.toolchain == 'stable'
-      - run: cargo check --no-default-features --features hybrid-inout
-        if: matrix.toolchain == 'stable'
-      - run: cargo test --no-default-features --features hybrid-inout
-        if: matrix.toolchain == 'stable'
-      - run: cargo check --no-default-features --features hybrid-inout --target wasm32-unknown-unknown
-        if: matrix.toolchain == 'stable'
-      - run: cargo check --no-default-features --target thumbv7em-none-eabihf
-        if: matrix.toolchain == 'stable'
+      # no_std paths are the ones most likely to regress on an old toolchain, so
+      # the no-default, wasm and embedded checks run on every matrix toolchain
+      # (stable and msrv), not just stable. the wasm/thumb targets are installed
+      # for both toolchains in the rust-toolchain step above.
+      - name: no-default check
+        run: cargo check --no-default-features
+      - name: no-default test
+        run: cargo test --no-default-features
+      # every feature must also compile on its own, with no default features,
+      # so a feature that silently relies on std or another feature is caught.
+      - name: feature matrix check
+        run: |
+          for f in std alloc wasm sig hybrid hybrid-inout text armor; do
+            echo "::group::check --no-default-features --features $f"
+            cargo check --no-default-features --features "$f"
+            echo "::endgroup::"
+          done
+      # where a test suite exists for the configuration, run it too. alloc-only
+      # integration tests (e.g. tests/kat.rs) are gated on alloc, so they never
+      # run under --no-default-features alone.
+      - name: feature matrix test
+        run: |
+          for f in alloc hybrid-inout text armor; do
+            echo "::group::test --no-default-features --features $f"
+            cargo test --no-default-features --features "$f"
+            echo "::endgroup::"
+          done
+      - name: wasm check
+        run: |
+          cargo check --no-default-features --features wasm --target wasm32-unknown-unknown
+          cargo check --no-default-features --features wasm --target wasm32-wasip1
+      - name: hybrid-inout wasm check
+        run: cargo check --no-default-features --features hybrid-inout --target wasm32-unknown-unknown
+      - name: embedded check
+        run: cargo check --no-default-features --target thumbv7em-none-eabihf
       - run: cargo check --all-features --target i686-unknown-linux-gnu
         if: matrix.toolchain == 'stable'
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps --document-private-items

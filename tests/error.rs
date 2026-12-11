@@ -2,7 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use wcp_core::{ENC_LEN, Error, HEADER_LEN, KeyPair, TAG_LEN, info, open, open_inout, seal};
+use wcp_core::{
+    ENC_LEN, Error, HEADER_LEN, KeyPair, Psk, TAG_LEN, info, open, open_inout, open_psk, seal,
+    seal_psk,
+};
 
 #[test]
 fn codes_are_unique_and_authentication_is_only_crypto() {
@@ -97,5 +100,56 @@ fn oracle_invariant() {
         &inf,
         &env[..HEADER_LEN + ENC_LEN],
         Error::BadLength,
+    );
+}
+
+#[test]
+fn multi_key_and_psk_have_no_oracle() {
+    let a = KeyPair::from_ikm(&[0x11; 32]).unwrap();
+    let b = KeyPair::from_ikm(&[0x22; 32]).unwrap();
+    let inf = info(b"app", b"ctx").unwrap();
+    let env = seal(&inf, a.public(), b"payload", b"").unwrap();
+
+    // an unrelated key is indistinguishable from a tampered envelope.
+    check("wrong key", &b, &inf, &env, Error::Crypto);
+
+    // a ciphertext shorter than the tag is a length error before any key use.
+    let short = &env[..HEADER_LEN + ENC_LEN + TAG_LEN - 1];
+    check("short ct right key", &a, &inf, short, Error::BadLength);
+    check("short ct wrong key", &b, &inf, short, Error::BadLength);
+
+    let psk_a = Psk::new(&[0x43; 32], b"device-1").unwrap();
+    let psk_b = Psk::new(&[0x44; 32], b"device-1").unwrap();
+    let psk_id = Psk::new(&[0x43; 32], b"device-2").unwrap();
+    let psk_env = seal_psk(&inf, a.public(), &psk_a, b"payload", b"").unwrap();
+
+    // a wrong psk key or id collapses to the same crypto error.
+    assert_eq!(
+        open_psk(&inf, a.private(), &psk_b, &psk_env, b""),
+        Err(Error::Crypto),
+        "wrong psk key"
+    );
+    assert_eq!(
+        open_psk(&inf, a.private(), &psk_id, &psk_env, b""),
+        Err(Error::Crypto),
+        "wrong psk id"
+    );
+
+    // short ciphertext stays a length error under the right or wrong key.
+    assert_eq!(
+        open_psk(&inf, a.private(), &psk_a, short, b""),
+        Err(Error::BadLength),
+        "short psk ct right key"
+    );
+    assert_eq!(
+        open_psk(&inf, b.private(), &psk_a, short, b""),
+        Err(Error::BadLength),
+        "short psk ct wrong key"
+    );
+
+    // the matching psk opens, so the failures above are key/psk mismatch.
+    assert_eq!(
+        open_psk(&inf, a.private(), &psk_a, &psk_env, b"").unwrap(),
+        b"payload"
     );
 }

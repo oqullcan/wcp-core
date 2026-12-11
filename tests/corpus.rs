@@ -12,7 +12,12 @@ mod support;
 use std::fmt;
 use std::panic::{self, AssertUnwindSafe};
 
+use sha2::{Digest, Sha256};
 use wcp_core::{Envelope, Error, HEADER_LEN, PrivateKey, TAG_LEN, open, open_inout};
+
+fn digest(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Expect {
@@ -52,10 +57,12 @@ struct Case {
     info: Option<Vec<u8>>,
     aad: Option<Vec<u8>>,
     expect: Option<Expect>,
+    payload: Option<String>,
 }
 
 fn parse_corpus(data: &str) -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
+    let mut format: Option<u32> = None;
     for (n, raw) in data.lines().enumerate() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -64,6 +71,16 @@ fn parse_corpus(data: &str) -> Vec<Case> {
         let (key, value) = line
             .split_once('=')
             .unwrap_or_else(|| panic!("line {}: expected key=value, got {line:?}", n + 1));
+
+        if key == "format" {
+            assert!(format.is_none(), "line {}: duplicate format", n + 1);
+            let parsed: u32 = value
+                .parse()
+                .unwrap_or_else(|_| panic!("line {}: format is not a number: {value:?}", n + 1));
+            assert_eq!(parsed, 1, "line {}: unknown format {parsed}", n + 1);
+            format = Some(parsed);
+            continue;
+        }
 
         if key == "case" {
             assert!(!value.is_empty(), "line {}: empty case name", n + 1);
@@ -79,13 +96,20 @@ fn parse_corpus(data: &str) -> Vec<Case> {
                 info: None,
                 aad: None,
                 expect: None,
+                payload: None,
             });
             continue;
         }
 
-        let case = cases
-            .last_mut()
-            .unwrap_or_else(|| panic!("line {}: {key} before the first case", n + 1));
+        // forward-compatible: an unknown key is ignored, in or out of a group.
+        let Some(case) = cases.last_mut() else {
+            match key {
+                "bytes" | "sk" | "info" | "aad" | "expect" | "payload" => {
+                    panic!("line {}: {key} before the first case", n + 1)
+                }
+                _ => continue,
+            }
+        };
         let decoded = || {
             hex::decode(value).unwrap_or_else(|e| panic!("line {}: {key} is not hex: {e}", n + 1))
         };
@@ -115,9 +139,24 @@ fn parse_corpus(data: &str) -> Vec<Case> {
                 );
                 case.expect = Some(Expect::parse(value));
             }
-            other => panic!("line {}: unknown key {other}", n + 1),
+            "payload" => {
+                assert!(
+                    case.payload.is_none(),
+                    "case {}: duplicate payload",
+                    case.name
+                );
+                assert!(
+                    value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit()),
+                    "case {}: payload is not a sha-256 hex digest",
+                    case.name
+                );
+                case.payload = Some(value.to_ascii_lowercase());
+            }
+            _ => {}
         }
     }
+
+    assert_eq!(format, Some(1), "missing format=1 metadata");
 
     for case in &cases {
         assert!(case.bytes.is_some(), "case {}: missing bytes", case.name);
@@ -328,6 +367,11 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
                 "plaintext left in out",
             ));
         }
+        // payload is the digest of the plaintext released to the caller, which
+        // on a failed open is the zeroized buffer.
+        if let Some(want) = &case.payload {
+            check(&mut failures, &case.name, "payload", want, digest(&out));
+        }
         return failures;
     }
 
@@ -366,6 +410,10 @@ fn run(case: &Case, default_sk: &PrivateKey) -> Vec<Failure> {
             "Ok",
             format!("Err({e:?})"),
         )),
+    }
+
+    if let (Some(want), Some(pt)) = (&case.payload, &pt) {
+        check(&mut failures, &case.name, "payload", want, digest(pt));
     }
 
     failures
