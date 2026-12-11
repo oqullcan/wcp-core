@@ -1,6 +1,11 @@
 # changelog
 
-## unreleased
+## 0.15.0
+
+migration notes: text key decoding now requires the canonical case
+(lowercase public, uppercase secret); `Error` gained `TooLarge` and
+`BadArmor` (the enum is `#[non_exhaustive]`); `hybrid` still enables `alloc`,
+and the new `hybrid-inout` enables the x-wing suite without it.
 
 - check that doc links resolve and that every `--features` name in the docs
   exists.
