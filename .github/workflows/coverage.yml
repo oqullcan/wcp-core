@@ -21,11 +21,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: stable
-      # tarpaulin comes from a pinned release through install-action, which is
+      # tarpaulin comes from install-action, which is
       # itself pinned by sha.
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
-          tool: cargo-tarpaulin@0.38.1
+          tool: cargo-tarpaulin
       # no coverage threshold yet: this only produces and archives the report.
       # a threshold is a policy decision, so none is enforced here.
       - name: coverage
