@@ -2,6 +2,8 @@
 
 ## unreleased
 
+- check that doc links resolve and that every `--features` name in the docs
+  exists.
 - add `to_text_secret` and the multi-key `text::parse_many`/`parse_many_at`.
 - extend the negative corpus to the psk and hybrid surfaces, with armor and
   file-key fields.
