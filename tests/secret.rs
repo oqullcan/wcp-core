@@ -85,6 +85,32 @@ fn open_psk_owned_roundtrip() {
     );
 }
 
+#[test]
+fn seed_zeroizing_matches_as_seed() {
+    let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    let seed = keys.private().seed_zeroizing();
+    assert_eq!(seed.len(), wcp_core::PRIVATE_SEED_LEN);
+    assert_eq!(&*seed, keys.private().as_seed());
+
+    // the copy is independent: it rebuilds the same key pair.
+    let same = KeyPair::from_seed(&*seed).unwrap();
+    assert_eq!(same.public(), keys.public());
+    assert_eq!(same.private().as_seed(), &*seed);
+}
+
+#[cfg(feature = "hybrid")]
+#[test]
+fn hybrid_seed_zeroizing_matches_as_seed() {
+    let keys = wcp_core::hybrid::KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    let seed = keys.private().seed_zeroizing();
+    assert_eq!(seed.len(), wcp_core::hybrid::PRIVATE_SEED_LEN);
+    assert_eq!(seed.len(), 32);
+    assert_eq!(&*seed, keys.private().as_seed());
+
+    let same = wcp_core::hybrid::KeyPair::from_seed(&*seed).unwrap();
+    assert_eq!(same.public(), keys.public());
+}
+
 #[cfg(feature = "hybrid")]
 #[test]
 fn hybrid_open_owned_roundtrip() {

@@ -23,6 +23,20 @@ exemption only:
 `wcp-core` itself is `audit-as-crates-io = false`: it is the crate under
 development, so it does not need an exemption on every release.
 
+## imported audits
+
+`cargo vet import` was run for `mozilla`, `google`, and
+`bytecode-alliance`, in that order. each import was kept only because
+`cargo vet --locked` still passed afterwards. together they fully audit 35
+previously exempted non-critical crates (204 -> 169 exemptions); `cargo vet`
+removed those exemptions itself, none were hand-edited.
+
+no imported audit covers any critical crate above at its locked version
+(`imports.lock` has no entry for them), so every critical crate remains
+exemption-only. retry these three sources on dependency bumps before adding
+new exemptions; remove a critical exemption only when an imported audit
+actually covers that crate+version.
+
 ## known advisory noise
 
 - `proc-macro-error2` 2.0.1 (RUSTSEC-2026-0173, unmaintained) enters only

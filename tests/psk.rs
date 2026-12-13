@@ -2,7 +2,9 @@
 
 mod support;
 
-use wcp_core::{Error, KeyPair, Psk, info, open, open_psk, seal, seal_psk, seal_psk_with_rng};
+use wcp_core::{
+    Error, KeyPair, OwnedPsk, Psk, info, open, open_psk, seal, seal_psk, seal_psk_with_rng,
+};
 
 const KEY: [u8; 32] = [9; 32];
 
@@ -201,6 +203,70 @@ fn export_psk() {
     let wrong = Psk::new(&KEY, b"device-2").unwrap();
     wcp_core::export_psk(&inf, kp.private(), &wrong, &env, b"ctx", &mut b).unwrap();
     assert_ne!(a, b);
+}
+
+#[test]
+fn owned_psk_roundtrip() {
+    let kp = KeyPair::generate();
+    let inf = info(b"app", b"psk").unwrap();
+    let owned = OwnedPsk::new(&KEY, b"device-1").unwrap();
+    assert_eq!(owned.key(), &KEY);
+    assert_eq!(owned.id(), b"device-1");
+    assert_eq!(owned.as_psk().key(), owned.key());
+    assert_eq!(owned.as_psk().id(), owned.id());
+
+    let env = seal_psk(&inf, kp.public(), &owned.as_psk(), b"secret", b"aad").unwrap();
+    assert_eq!(
+        open_psk(&inf, kp.private(), &owned.as_psk(), &env, b"aad").unwrap(),
+        b"secret"
+    );
+
+    // seal and open agree with a plain borrowed psk of the same material.
+    let borrowed = Psk::new(&KEY, b"device-1").unwrap();
+    let env2 = seal_psk(&inf, kp.public(), &borrowed, b"secret", b"aad").unwrap();
+    assert_eq!(
+        open_psk(&inf, kp.private(), &owned.as_psk(), &env2, b"aad").unwrap(),
+        b"secret"
+    );
+}
+
+#[test]
+fn owned_psk_copies_inputs() {
+    let mut key = [0x42; 32];
+    let mut id = *b"device-1";
+    let owned = OwnedPsk::new(&key, &id).unwrap();
+    key[0] = 0xff;
+    id[0] = b'x';
+    assert_eq!(owned.key(), &[0x42; 32]);
+    assert_eq!(owned.id(), b"device-1");
+    assert_eq!(owned.as_psk().key(), &[0x42; 32]);
+    assert_eq!(key[0], 0xff);
+    assert_eq!(id[0], b'x');
+}
+
+#[test]
+fn owned_psk_bad_bundle() {
+    // same validation as Psk::new, including BadLength winning over BadPsk.
+    assert!(matches!(OwnedPsk::new(&KEY, b""), Err(Error::BadPsk)));
+    assert!(matches!(OwnedPsk::new(&[], b""), Err(Error::BadPsk)));
+    assert!(matches!(OwnedPsk::new(&[], b"id"), Err(Error::BadPsk)));
+    assert!(matches!(OwnedPsk::new(&[1; 31], b"id"), Err(Error::BadPsk)));
+    let long = vec![1u8; u16::MAX as usize + 1];
+    assert!(matches!(OwnedPsk::new(&long, b"id"), Err(Error::BadLength)));
+    assert!(matches!(OwnedPsk::new(&KEY, &long), Err(Error::BadLength)));
+    assert!(matches!(OwnedPsk::new(&[], &long), Err(Error::BadLength)));
+}
+
+#[test]
+fn owned_psk_debug_redacts_both() {
+    let owned = OwnedPsk::new(&[0x5a; 32], b"device-1").unwrap();
+    let dbg = format!("{owned:?}");
+    assert_eq!(dbg, "OwnedPsk { key_len: 32, id_len: 8 }");
+    // neither the key (decimal 90, hex 5a) nor the id bytes leak.
+    assert!(!dbg.contains("90"));
+    assert!(!dbg.contains("5a"));
+    assert!(!dbg.contains("device-1"));
+    assert!(!dbg.contains("100"));
 }
 
 #[test]

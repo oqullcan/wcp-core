@@ -3,7 +3,6 @@
 use hpke::{Deserializable, Kem as KemTrait, Serializable};
 use zeroize::Zeroize;
 
-#[cfg(feature = "alloc")]
 use zeroize::Zeroizing;
 
 #[cfg(feature = "std")]
@@ -122,9 +121,31 @@ impl PrivateKey {
         Ok(key)
     }
 
-    /// raw seed.
+    /// borrowed raw seed. secret slice; not a copy, never wiped.
+    ///
+    /// prefer [`seed_zeroizing`](Self::seed_zeroizing) when copying the seed
+    /// out, so the copy wipes itself on drop. this slice aliases the key's
+    /// own storage: copies made from it are the caller's responsibility.
     pub fn as_seed(&self) -> &[u8] {
         &self.0
+    }
+
+    /// copy of the raw seed in a buffer that wipes itself on drop.
+    ///
+    /// preferred copy-out path; use this instead of
+    /// [`as_seed`](Self::as_seed) when you need to keep a copy.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use wcp_core::hybrid::KeyPair;
+    ///
+    /// let keys = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    /// let seed = keys.private().seed_zeroizing();
+    /// assert_eq!(&*seed, keys.private().as_seed());
+    /// ```
+    pub fn seed_zeroizing(&self) -> Zeroizing<[u8; PRIVATE_SEED_LEN]> {
+        Zeroizing::new(self.0)
     }
 
     fn hpke(&self) -> Result<<Kem as KemTrait>::PrivateKey, Error> {

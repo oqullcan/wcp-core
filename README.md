@@ -84,6 +84,9 @@ cargo bench --bench envelope --features hybrid -- --quick
 - [contributing](https://github.com/oqullcan/wcp-core/blob/main/CONTRIBUTING.md) · [release](https://github.com/oqullcan/wcp-core/blob/main/RELEASE.md)
 - [github](https://github.com/oqullcan/wcp-core) — source
 
+`SPEC.md` is normative; for a release, use the immutable `spec/vX.Y.Z`
+snapshot link when available instead of `main`.
+
 ## use
 
 ```rust

@@ -1,5 +1,13 @@
 # changelog
 
+## unreleased
+
+- add `SuiteKind` and `Envelope::suite_kind`/`Metadata::suite_kind`.
+- add `OwnedPsk` and `PrivateKey::seed_zeroizing`.
+- import mozilla, google and bytecode-alliance audits into cargo vet
+  (35 crates audited, exemptions down to 169).
+- gate coverage at 90% and document spec snapshot tags.
+
 ## 0.15.1
 
 - fix a secret left in the caller buffer when text decoding fails, and

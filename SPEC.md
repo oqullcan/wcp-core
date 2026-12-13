@@ -7,7 +7,10 @@ its text may change, and only the wire format described here is normative. a
 document revision is not a wire version or suite: editing this file does not
 change `version` or `suite`, and a new wire version or suite needs its own
 registry entry. every normative change lands with vectors and a `CHANGELOG.md`
-entry in the same change (see `CONTRIBUTING.md`).
+entry in the same change (see `CONTRIBUTING.md`). for compatibility
+purposes, the public api surface is the items listed in `api.txt`,
+including public module paths. spec snapshots are tagged
+`spec/vX.Y.Z` at release commits.
 
 ## conventions
 

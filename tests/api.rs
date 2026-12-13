@@ -5,8 +5,8 @@ mod rng;
 
 use rng::Fixed;
 use wcp_core::{
-    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, VERSION, export,
-    info, info_into, open, open_inout, seal, seal_with_rng,
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PrivateKey, PublicKey, SUITE, SuiteKind,
+    VERSION, export, info, info_into, open, open_inout, seal, seal_with_rng,
 };
 
 // deterministic envelope so a failing assertion is reproducible.
@@ -272,6 +272,41 @@ fn suite_accessor_default() {
     assert!(!parsed.is_hybrid());
 }
 
+#[test]
+fn suite_kind_mapping() {
+    assert_eq!(SuiteKind::from_id(SUITE), SuiteKind::MlKem768);
+    assert_eq!(SuiteKind::MlKem768.id(), SUITE);
+    assert_eq!(SuiteKind::MlKem768.name(), "mlkem768");
+
+    assert_eq!(SuiteKind::from_id(2), SuiteKind::XWing);
+    assert_eq!(SuiteKind::XWing.id(), 2);
+    assert_eq!(SuiteKind::XWing.name(), "xwing");
+
+    // unknown ids are preserved. an unknown suite cannot arrive via
+    // Envelope::parse (bad suite) nor Metadata construction (non-exhaustive),
+    // so from_id is the reachable path for this mapping.
+    for id in [0u8, 3, 99, 0xff] {
+        assert_eq!(SuiteKind::from_id(id), SuiteKind::Unknown(id));
+        assert_eq!(SuiteKind::Unknown(id).id(), id);
+        assert_eq!(SuiteKind::Unknown(id).name(), "unknown");
+    }
+}
+
+#[test]
+fn suite_kind_accessors_default() {
+    let kp = KeyPair::from_ikm(&[10; 32]).unwrap();
+    let inf = info(b"app", b"suite").unwrap();
+    let env = sealed(&inf, &kp, b"secret", b"");
+    let parsed = Envelope::parse(&env).unwrap();
+    assert_eq!(parsed.suite_kind(), SuiteKind::MlKem768);
+    assert_eq!(parsed.suite_kind().id(), parsed.suite());
+
+    let meta = parsed.metadata();
+    assert_eq!(meta.suite_kind(), SuiteKind::MlKem768);
+    assert_eq!(meta.suite_name(), meta.suite_kind().name());
+    assert_eq!(meta.suite_name(), "mlkem768");
+}
+
 #[cfg(feature = "hybrid-inout")]
 #[test]
 fn suite_accessor_hybrid() {
@@ -282,6 +317,11 @@ fn suite_accessor_hybrid() {
     let parsed = Envelope::parse(&env).unwrap();
     assert_eq!(parsed.suite(), wcp_core::hybrid::SUITE);
     assert!(parsed.is_hybrid());
+    assert_eq!(parsed.suite_kind(), SuiteKind::XWing);
+    assert_eq!(parsed.suite_kind().name(), "xwing");
+    let meta = parsed.metadata();
+    assert_eq!(meta.suite_kind(), SuiteKind::XWing);
+    assert_eq!(meta.suite_name(), "xwing");
 
     // a default-suite envelope in the same build is still not hybrid.
     let kp = KeyPair::from_ikm(&[12; 32]).unwrap();

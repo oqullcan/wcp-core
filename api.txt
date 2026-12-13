@@ -9,6 +9,25 @@ pub fn wcp_core::armor::from_armor(&str) -> core::result::Result<alloc::vec::Vec
 pub fn wcp_core::armor::max_decoded_len(usize) -> usize
 pub fn wcp_core::armor::to_armor(&[u8]) -> core::result::Result<alloc::string::String, wcp_core::err::Error>
 pub mod wcp_core::env
+pub enum wcp_core::env::SuiteKind
+pub wcp_core::env::SuiteKind::MlKem768
+pub wcp_core::env::SuiteKind::Unknown(u8)
+pub wcp_core::env::SuiteKind::XWing
+impl wcp_core::env::SuiteKind
+pub const fn wcp_core::env::SuiteKind::from_id(u8) -> Self
+pub const fn wcp_core::env::SuiteKind::id(self) -> u8
+pub const fn wcp_core::env::SuiteKind::name(self) -> &'static str
+impl core::clone::Clone for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::env::SuiteKind
+impl core::cmp::PartialEq for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wcp_core::env::SuiteKind
+impl core::marker::StructuralPartialEq for wcp_core::env::SuiteKind
 pub struct wcp_core::env::Envelope<'a>
 impl<'a> wcp_core::env::Envelope<'a>
 pub fn wcp_core::env::Envelope<'a>::ct(&self) -> &'a [u8]
@@ -18,6 +37,7 @@ pub fn wcp_core::env::Envelope<'a>::is_hybrid(&self) -> bool
 pub fn wcp_core::env::Envelope<'a>::metadata(&self) -> wcp_core::env::Metadata
 pub fn wcp_core::env::Envelope<'a>::parse(&'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::env::Envelope<'a>::suite(&self) -> u8
+pub fn wcp_core::env::Envelope<'a>::suite_kind(&self) -> wcp_core::env::SuiteKind
 pub fn wcp_core::env::Envelope<'a>::version(&self) -> u8
 impl<'a> core::clone::Clone for wcp_core::env::Envelope<'a>
 pub fn wcp_core::env::Envelope<'a>::clone(&self) -> Self
@@ -42,6 +62,7 @@ pub wcp_core::env::Metadata::total: usize
 pub wcp_core::env::Metadata::version: u8
 impl wcp_core::env::Metadata
 pub const fn wcp_core::env::Metadata::fits(&self, usize) -> bool
+pub fn wcp_core::env::Metadata::suite_kind(&self) -> wcp_core::env::SuiteKind
 pub fn wcp_core::env::Metadata::suite_name(&self) -> &'static str
 impl core::clone::Clone for wcp_core::env::Metadata
 pub fn wcp_core::env::Metadata::clone(&self) -> Self
@@ -52,6 +73,14 @@ impl core::fmt::Debug for wcp_core::env::Metadata
 pub fn wcp_core::env::Metadata::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for wcp_core::env::Metadata
 impl core::marker::StructuralPartialEq for wcp_core::env::Metadata
+pub struct wcp_core::env::OwnedPsk
+impl wcp_core::env::OwnedPsk
+pub fn wcp_core::env::OwnedPsk::as_psk(&self) -> wcp_core::env::Psk<'_>
+pub fn wcp_core::env::OwnedPsk::id(&self) -> &[u8]
+pub fn wcp_core::env::OwnedPsk::key(&self) -> &[u8]
+pub fn wcp_core::env::OwnedPsk::new(&[u8], &[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::fmt::Debug for wcp_core::env::OwnedPsk
+pub fn wcp_core::env::OwnedPsk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct wcp_core::env::Psk<'a>
 impl<'a> wcp_core::env::Psk<'a>
 pub fn wcp_core::env::Psk<'a>::id(&self) -> &'a [u8]
@@ -125,6 +154,7 @@ pub struct wcp_core::hybrid::PrivateKey(_)
 impl wcp_core::hybrid::PrivateKey
 pub fn wcp_core::hybrid::PrivateKey::as_seed(&self) -> &[u8]
 pub fn wcp_core::hybrid::PrivateKey::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::hybrid::PrivateKey::seed_zeroizing(&self) -> zeroize::Zeroizing<[u8; 32]>
 impl wcp_core::hybrid::PrivateKey
 pub fn wcp_core::hybrid::PrivateKey::from_text(&str) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::hybrid::PrivateKey::from_text_into(&str, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
@@ -183,6 +213,7 @@ pub struct wcp_core::key::PrivateKey(_)
 impl wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::as_seed(&self) -> &[u8]
 pub fn wcp_core::key::PrivateKey::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::key::PrivateKey::seed_zeroizing(&self) -> zeroize::Zeroizing<[u8; 64]>
 impl wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::from_text(&str) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::key::PrivateKey::from_text_into(&str, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>
@@ -256,6 +287,25 @@ impl core::fmt::Display for wcp_core::err::Error
 pub fn wcp_core::err::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for wcp_core::err::Error
 impl core::marker::StructuralPartialEq for wcp_core::err::Error
+pub enum wcp_core::SuiteKind
+pub wcp_core::SuiteKind::MlKem768
+pub wcp_core::SuiteKind::Unknown(u8)
+pub wcp_core::SuiteKind::XWing
+impl wcp_core::env::SuiteKind
+pub const fn wcp_core::env::SuiteKind::from_id(u8) -> Self
+pub const fn wcp_core::env::SuiteKind::id(self) -> u8
+pub const fn wcp_core::env::SuiteKind::name(self) -> &'static str
+impl core::clone::Clone for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::clone(&self) -> Self
+impl core::cmp::Eq for wcp_core::env::SuiteKind
+impl core::cmp::PartialEq for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wcp_core::env::SuiteKind
+pub fn wcp_core::env::SuiteKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wcp_core::env::SuiteKind
+impl core::marker::StructuralPartialEq for wcp_core::env::SuiteKind
 pub struct wcp_core::Envelope<'a>
 impl<'a> wcp_core::env::Envelope<'a>
 pub fn wcp_core::env::Envelope<'a>::ct(&self) -> &'a [u8]
@@ -265,6 +315,7 @@ pub fn wcp_core::env::Envelope<'a>::is_hybrid(&self) -> bool
 pub fn wcp_core::env::Envelope<'a>::metadata(&self) -> wcp_core::env::Metadata
 pub fn wcp_core::env::Envelope<'a>::parse(&'a [u8]) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::env::Envelope<'a>::suite(&self) -> u8
+pub fn wcp_core::env::Envelope<'a>::suite_kind(&self) -> wcp_core::env::SuiteKind
 pub fn wcp_core::env::Envelope<'a>::version(&self) -> u8
 impl<'a> core::clone::Clone for wcp_core::env::Envelope<'a>
 pub fn wcp_core::env::Envelope<'a>::clone(&self) -> Self
@@ -297,6 +348,7 @@ pub wcp_core::Metadata::total: usize
 pub wcp_core::Metadata::version: u8
 impl wcp_core::env::Metadata
 pub const fn wcp_core::env::Metadata::fits(&self, usize) -> bool
+pub fn wcp_core::env::Metadata::suite_kind(&self) -> wcp_core::env::SuiteKind
 pub fn wcp_core::env::Metadata::suite_name(&self) -> &'static str
 impl core::clone::Clone for wcp_core::env::Metadata
 pub fn wcp_core::env::Metadata::clone(&self) -> Self
@@ -307,10 +359,19 @@ impl core::fmt::Debug for wcp_core::env::Metadata
 pub fn wcp_core::env::Metadata::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for wcp_core::env::Metadata
 impl core::marker::StructuralPartialEq for wcp_core::env::Metadata
+pub struct wcp_core::OwnedPsk
+impl wcp_core::env::OwnedPsk
+pub fn wcp_core::env::OwnedPsk::as_psk(&self) -> wcp_core::env::Psk<'_>
+pub fn wcp_core::env::OwnedPsk::id(&self) -> &[u8]
+pub fn wcp_core::env::OwnedPsk::key(&self) -> &[u8]
+pub fn wcp_core::env::OwnedPsk::new(&[u8], &[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+impl core::fmt::Debug for wcp_core::env::OwnedPsk
+pub fn wcp_core::env::OwnedPsk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct wcp_core::PrivateKey(_)
 impl wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::as_seed(&self) -> &[u8]
 pub fn wcp_core::key::PrivateKey::from_seed(&[u8]) -> core::result::Result<Self, wcp_core::err::Error>
+pub fn wcp_core::key::PrivateKey::seed_zeroizing(&self) -> zeroize::Zeroizing<[u8; 64]>
 impl wcp_core::key::PrivateKey
 pub fn wcp_core::key::PrivateKey::from_text(&str) -> core::result::Result<Self, wcp_core::err::Error>
 pub fn wcp_core::key::PrivateKey::from_text_into(&str, &mut [u8]) -> core::result::Result<usize, wcp_core::err::Error>

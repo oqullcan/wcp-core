@@ -43,7 +43,13 @@
     one that bumped the version and updated the changelog), not a later
     commit; the workflow enforces this by requiring the tagged commit to
     change the version from its parent.
-16. verify the crate on crates.io and the build on docs.rs.
+16. create the spec snapshot tag at the same commit as the release tag:
+    `git tag -a spec/vX.Y.Z -m spec/vX.Y.Z vX.Y.Z`, then
+    `git push origin spec/vX.Y.Z`. after the release, link readme/spec
+    references to that immutable snapshot instead of `blob/main`.
+    existing historical releases do not yet have spec snapshot tags
+    unless created retroactively.
+17. verify the crate on crates.io and the build on docs.rs.
 
 ## trusted publishing
 

@@ -10,6 +10,65 @@ use zeroize::Zeroizing;
 
 use crate::{Aead, Error, HEADER_LEN, Kdf, Kem, PrivateKey, PublicKey, Suite, TAG_LEN, VERSION};
 
+/// typed suite identifier.
+///
+/// maps a wire suite id to a named kind, preserving unknown ids.
+///
+/// # Examples
+///
+/// ```
+/// use wcp_core::SuiteKind;
+///
+/// assert_eq!(SuiteKind::from_id(wcp_core::SUITE), SuiteKind::MlKem768);
+/// assert_eq!(SuiteKind::MlKem768.id(), wcp_core::SUITE);
+/// assert_eq!(SuiteKind::MlKem768.name(), "mlkem768");
+/// assert_eq!(SuiteKind::XWing.id(), 2);
+/// assert_eq!(SuiteKind::Unknown(99).name(), "unknown");
+/// assert_eq!(SuiteKind::Unknown(99).id(), 99);
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum SuiteKind {
+    /// ml-kem-768 / shake128 / aes-gcm-128.
+    MlKem768,
+    /// x-wing (x25519 + ml-kem-768) / shake128 / aes-gcm-128.
+    XWing,
+    /// any other suite id, preserved as-is.
+    Unknown(u8),
+}
+
+impl SuiteKind {
+    /// map a wire suite id to its kind.
+    pub const fn from_id(id: u8) -> Self {
+        match id {
+            crate::SUITE => Self::MlKem768,
+            crate::XWING_SUITE => Self::XWing,
+            other => Self::Unknown(other),
+        }
+    }
+
+    /// wire suite id.
+    pub const fn id(self) -> u8 {
+        match self {
+            Self::MlKem768 => crate::SUITE,
+            Self::XWing => crate::XWING_SUITE,
+            Self::Unknown(id) => id,
+        }
+    }
+
+    /// stable suite name.
+    ///
+    /// `"mlkem768"` for [`MlKem768`](Self::MlKem768), `"xwing"` for
+    /// [`XWing`](Self::XWing) and `"unknown"` for any other id. the name
+    /// depends only on the id, not on which suites this build has compiled in.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::MlKem768 => "mlkem768",
+            Self::XWing => "xwing",
+            Self::Unknown(_) => "unknown",
+        }
+    }
+}
+
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 
@@ -48,6 +107,25 @@ impl<'a> Envelope<'a> {
     /// suite id.
     pub fn suite(&self) -> u8 {
         self.suite
+    }
+
+    /// typed suite kind.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, SuiteKind, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// assert_eq!(Envelope::parse(&bytes).unwrap().suite_kind(), SuiteKind::MlKem768);
+    /// # }
+    /// ```
+    pub fn suite_kind(&self) -> SuiteKind {
+        SuiteKind::from_id(self.suite)
     }
 
     /// whether the envelope uses the hybrid suite.
@@ -257,6 +335,26 @@ pub struct Metadata {
 }
 
 impl Metadata {
+    /// typed suite kind.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "std")]
+    /// # {
+    /// use wcp_core::{Envelope, KeyPair, SuiteKind, info, seal};
+    ///
+    /// let keys = KeyPair::generate();
+    /// let ctx = info(b"app", b"ctx").unwrap();
+    /// let bytes = seal(&ctx, keys.public(), b"payload", b"").unwrap();
+    /// let meta = Envelope::parse(&bytes).unwrap().metadata();
+    /// assert_eq!(meta.suite_kind(), SuiteKind::MlKem768);
+    /// # }
+    /// ```
+    pub fn suite_kind(&self) -> SuiteKind {
+        SuiteKind::from_id(self.suite)
+    }
+
     /// stable suite name.
     ///
     /// `"mlkem768"` for suite `0x01`, `"xwing"` for suite `0x02` and
@@ -278,11 +376,7 @@ impl Metadata {
     /// # }
     /// ```
     pub fn suite_name(&self) -> &'static str {
-        match self.suite {
-            crate::SUITE => "mlkem768",
-            crate::XWING_SUITE => "xwing",
-            _ => "unknown",
-        }
+        self.suite_kind().name()
     }
 
     /// whether the payload and the whole envelope fit within `max`.
@@ -1225,6 +1319,80 @@ impl core::fmt::Debug for Psk<'_> {
         f.debug_struct("Psk")
             .field("id", &self.id)
             .field("key", &"<redacted>")
+            .finish()
+    }
+}
+
+/// owned pre-shared key and its id.
+///
+/// copies both inputs into zeroizing buffers, wiped on drop. use
+/// [`as_psk`](Self::as_psk) to borrow them for seal/open calls; there is no
+/// `Clone`.
+///
+/// `Debug` redacts both fields, printing lengths only.
+///
+/// # Examples
+///
+/// ```
+/// # #[cfg(feature = "alloc")]
+/// # {
+/// use wcp_core::OwnedPsk;
+///
+/// let owned = OwnedPsk::new(&[0x42; 32], b"device-1").unwrap();
+/// assert_eq!(owned.key(), &[0x42; 32]);
+/// assert_eq!(owned.id(), b"device-1");
+/// assert_eq!(owned.as_psk().key(), owned.key());
+/// assert!(OwnedPsk::new(&[0x42; 32], b"").is_err());
+/// # }
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub struct OwnedPsk {
+    key: Zeroizing<Vec<u8>>,
+    id: Zeroizing<Vec<u8>>,
+}
+
+#[cfg(feature = "alloc")]
+impl OwnedPsk {
+    /// copy a psk key and id into owned zeroizing buffers.
+    ///
+    /// same validation as [`Psk::new`]: key and id must be non-empty, the key
+    /// must be at least 32 bytes, and both must fit a hpke psk bundle;
+    /// otherwise [`Error::BadPsk`]. a key or id longer than `u16::MAX` is
+    /// [`Error::BadLength`], checked first.
+    pub fn new(key: &[u8], id: &[u8]) -> Result<Self, Error> {
+        Psk::new(key, id)?;
+        Ok(Self {
+            key: Zeroizing::new(key.to_vec()),
+            id: Zeroizing::new(id.to_vec()),
+        })
+    }
+
+    /// borrow the owned buffers as a [`Psk`].
+    pub fn as_psk(&self) -> Psk<'_> {
+        Psk {
+            key: self.key.as_slice(),
+            id: self.id.as_slice(),
+        }
+    }
+
+    /// secret key material.
+    pub fn key(&self) -> &[u8] {
+        self.key.as_slice()
+    }
+
+    /// psk identifier, bound into the key schedule.
+    pub fn id(&self) -> &[u8] {
+        self.id.as_slice()
+    }
+}
+
+#[cfg(feature = "alloc")]
+impl core::fmt::Debug for OwnedPsk {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("OwnedPsk")
+            .field("key_len", &self.key.len())
+            .field("id_len", &self.id.len())
             .finish()
     }
 }
