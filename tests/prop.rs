@@ -6,17 +6,22 @@ mod rng;
 use proptest::prelude::*;
 use rng::Fixed;
 use wcp_core::{
-    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, Psk, TAG_LEN, VERSION, info, open, open_inout,
-    open_psk, seal_psk_with_rng, seal_with_rng,
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, Psk, SuiteKind, TAG_LEN, VERSION, info, open,
+    open_inout, open_psk, seal_psk_with_rng, seal_with_rng,
 };
 
-fn suite_enc_len(id: u8) -> Option<usize> {
+// enc length, stable name and kind for a suite this build parses.
+fn suite_model(id: u8) -> Option<(usize, &'static str, SuiteKind)> {
     match id {
-        wcp_core::SUITE => Some(ENC_LEN),
+        wcp_core::SUITE => Some((ENC_LEN, "mlkem768", SuiteKind::MlKem768)),
         #[cfg(feature = "hybrid-inout")]
-        wcp_core::hybrid::SUITE => Some(wcp_core::hybrid::ENC_LEN),
+        wcp_core::hybrid::SUITE => Some((wcp_core::hybrid::ENC_LEN, "xwing", SuiteKind::XWing)),
         _ => None,
     }
+}
+
+fn suite_enc_len(id: u8) -> Option<usize> {
+    suite_model(id).map(|(enc_len, _, _)| enc_len)
 }
 
 proptest! {
@@ -27,13 +32,30 @@ proptest! {
         // the parser accepts suite 2 as well when hybrid-inout is enabled
         if let Ok(env) = Envelope::parse(&data) {
             prop_assert_eq!(env.version(), VERSION);
-            let Some(expected) = suite_enc_len(env.suite()) else {
+            let Some((expected_enc, expected_name, expected_kind)) = suite_model(env.suite())
+            else {
                 prop_assert!(false, "unexpected suite {}", env.suite());
                 return Ok(());
             };
-            prop_assert_eq!(env.enc().len(), expected);
+            prop_assert_eq!(env.enc().len(), expected_enc);
             prop_assert!(env.ct().len() >= TAG_LEN);
             prop_assert_eq!(HEADER_LEN + env.enc().len() + env.ct().len(), data.len());
+            // metadata follows the same model as the boundary sweep.
+            let meta = env.metadata();
+            prop_assert_eq!(meta.version, VERSION);
+            prop_assert_eq!(meta.suite, env.suite());
+            prop_assert_eq!(meta.header_len, HEADER_LEN);
+            prop_assert_eq!(meta.enc_len, expected_enc);
+            prop_assert_eq!(meta.ct_len, env.ct().len());
+            prop_assert_eq!(meta.ciphertext_len, meta.ct_len);
+            prop_assert_eq!(meta.payload_len, meta.ct_len - TAG_LEN);
+            prop_assert_eq!(meta.overhead, HEADER_LEN + expected_enc + TAG_LEN);
+            prop_assert_eq!(meta.total, data.len());
+            prop_assert_eq!(meta.min_padding, 0);
+            prop_assert_eq!(meta.max_padding, 0);
+            prop_assert_eq!(meta.suite_name(), expected_name);
+            prop_assert_eq!(meta.suite_kind(), expected_kind);
+            prop_assert_eq!(env.suite_kind(), expected_kind);
         }
     }
 

@@ -5,8 +5,8 @@ mod support;
 use support::field;
 
 use wcp_core::{
-    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PUBLIC_LEN, PrivateKey, Psk, PublicKey, TAG_LEN,
-    info, open, open_inout, open_psk, seal_psk,
+    ENC_LEN, Envelope, Error, HEADER_LEN, KeyPair, PUBLIC_LEN, PrivateKey, Psk, PublicKey, SUITE,
+    SuiteKind, TAG_LEN, VERSION, info, open, open_inout, open_psk, seal_psk,
 };
 
 #[cfg(feature = "hybrid")]
@@ -180,6 +180,114 @@ fn parse_boundary_table() {
     for (name, bytes, expected) in cases {
         assert_eq!(Envelope::parse(&bytes).unwrap_err(), expected, "{name}");
     }
+}
+
+#[test]
+fn exhaustive_small_inputs_match_model() {
+    // spec precedence: short, then version, then suite, then length. every
+    // known-suite case here is still below the minimum, so it lands on the
+    // final length check.
+    fn model(data: &[u8]) -> Error {
+        match data.len() {
+            0..=1 => Error::BadLength,
+            _ if data[0] != VERSION => Error::BadVersion,
+            _ => match data[1] {
+                SUITE => Error::BadLength,
+                #[cfg(feature = "hybrid-inout")]
+                2 => Error::BadLength,
+                _ => Error::BadSuite,
+            },
+        }
+    }
+
+    let alphabet = [0u8, 1, 2, 255];
+    let mut all: Vec<Vec<u8>> = vec![Vec::new()];
+    let mut frontier: Vec<Vec<u8>> = vec![Vec::new()];
+    for _ in 0..3 {
+        let mut next = Vec::new();
+        for prefix in &frontier {
+            for &b in &alphabet {
+                let mut bytes = prefix.clone();
+                bytes.push(b);
+                next.push(bytes);
+            }
+        }
+        all.extend(next.iter().cloned());
+        frontier = next;
+    }
+    assert_eq!(all.len(), 85);
+    for bytes in &all {
+        assert_eq!(
+            Envelope::parse(bytes).unwrap_err(),
+            model(bytes),
+            "{bytes:?}"
+        );
+    }
+}
+
+// `[VERSION, suite]` then zeros, truncated or extended to `len`.
+fn assert_boundary_sweep(suite: u8, enc_len: usize, name: &str, kind: SuiteKind) {
+    let min = HEADER_LEN + enc_len + TAG_LEN;
+    for len in 0..=(min + 2) {
+        let mut bytes = vec![0u8; len];
+        if len > 0 {
+            bytes[0] = VERSION;
+        }
+        if len > 1 {
+            bytes[1] = suite;
+        }
+        let parsed = Envelope::parse(&bytes);
+        if len < min {
+            assert_eq!(
+                parsed.unwrap_err(),
+                Error::BadLength,
+                "suite {suite} len {len}"
+            );
+            continue;
+        }
+        let env = parsed.unwrap_or_else(|e| panic!("suite {suite} len {len}: {e:?}"));
+        let meta = env.metadata();
+        let ct_len = len - HEADER_LEN - enc_len;
+        assert_eq!(meta.version, VERSION, "suite {suite} len {len}");
+        assert_eq!(meta.suite, suite, "suite {suite} len {len}");
+        assert_eq!(meta.total, len, "suite {suite} len {len}");
+        assert_eq!(
+            meta.overhead,
+            HEADER_LEN + enc_len + TAG_LEN,
+            "suite {suite} len {len}"
+        );
+        assert_eq!(meta.ct_len, ct_len, "suite {suite} len {len}");
+        assert_eq!(meta.ciphertext_len, meta.ct_len, "suite {suite} len {len}");
+        assert_eq!(
+            meta.payload_len,
+            meta.ct_len - TAG_LEN,
+            "suite {suite} len {len}"
+        );
+        assert_eq!(meta.header_len, HEADER_LEN, "suite {suite} len {len}");
+        assert_eq!(meta.enc_len, enc_len, "suite {suite} len {len}");
+        assert_eq!(meta.min_padding, 0, "suite {suite} len {len}");
+        assert_eq!(meta.max_padding, 0, "suite {suite} len {len}");
+        assert_eq!(meta.suite_name(), name, "suite {suite} len {len}");
+        assert_eq!(meta.suite_kind(), kind, "suite {suite} len {len}");
+        assert_eq!(env.suite_kind(), kind, "suite {suite} len {len}");
+        assert_eq!(
+            env.enc(),
+            &bytes[HEADER_LEN..HEADER_LEN + enc_len],
+            "suite {suite} len {len}"
+        );
+        assert_eq!(
+            env.ct(),
+            &bytes[HEADER_LEN + enc_len..],
+            "suite {suite} len {len}"
+        );
+    }
+}
+
+#[test]
+fn parse_boundary_sweep_matches_model() {
+    assert_boundary_sweep(SUITE, ENC_LEN, "mlkem768", SuiteKind::MlKem768);
+    #[cfg(feature = "hybrid")]
+    assert_boundary_sweep(hybrid::SUITE, hybrid::ENC_LEN, "xwing", SuiteKind::XWing);
 }
 
 #[test]

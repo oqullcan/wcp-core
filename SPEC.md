@@ -8,9 +8,16 @@ document revision is not a wire version or suite: editing this file does not
 change `version` or `suite`, and a new wire version or suite needs its own
 registry entry. every normative change lands with vectors and a `CHANGELOG.md`
 entry in the same change (see `CONTRIBUTING.md`). for compatibility
-purposes, the public api surface is the items listed in `api.txt`,
-including public module paths. spec snapshots are tagged
+purposes, the compatibility surface is `api.txt`: the items listed
+there, including the public module paths (`env`, `key`, `err`,
+`hybrid`, `sig`, `text`, `armor`). spec snapshots are tagged
 `spec/vX.Y.Z` at release commits.
+
+for the 1.0 line, v1 signatures are frozen: in particular `open` and
+`open_psk` keep returning `Vec<u8>`, and callers who want
+drop-zeroization use `open_owned` / `open_psk_owned`. a new breaking
+secret-api change lands only in a major release or a new wire version
+decision.
 
 ## conventions
 

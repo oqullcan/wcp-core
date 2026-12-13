@@ -2,6 +2,10 @@
 
 ## unreleased
 
+- add exhaustive parser-order tests and a full metadata boundary sweep.
+- raise the coverage gate to 91% and document the v1 signature freeze.
+- benchmark `export_authenticated`, the capped/exact/owned opens and text
+  keys.
 - add `SuiteKind` and `Envelope::suite_kind`/`Metadata::suite_kind`.
 - add `OwnedPsk` and `PrivateKey::seed_zeroizing`.
 - import mozilla, google and bytecode-alliance audits into cargo vet

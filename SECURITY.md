@@ -65,13 +65,17 @@ wipe is not proof the bytes are gone from the process.
 | secret | wiped by the library | caller's responsibility |
 | --- | --- | --- |
 | private seed (`PrivateKey`) | zeroized on drop | zeroize any copy taken with `as_seed` |
+| `PrivateKey::seed_zeroizing` output | zeroized on drop; a copy | drop it promptly; do not copy it into a plain buffer |
 | psk key | not owned, never wiped; `Psk` borrows it | zeroize the backing buffer |
 | psk id | not wiped; bound into the key schedule | treat as non-secret; `Debug` prints it |
+| `OwnedPsk` key and id | zeroized on drop (`Zeroizing` buffers); `Debug` redacts both (lengths only) | zeroize any copy taken with `key()` / `id()` |
 | plaintext from `open` | not wiped (plain `Vec`) | zeroize it, or use `open_owned` |
 | `open_owned` output | zeroized when the `Zeroizing` value drops | drop it promptly |
 | `export` output | zeroized on error; left intact on success | zeroize the `out` buffer after use |
 | inout buffers | on error the written plaintext region is zeroized | on success the plaintext in `out` is yours to wipe |
-| text-encoded secret keys | `from_text` wipes its decode buffer; `to_text` output is not wiped | zeroize the `String` or buffer holding the encoded key |
+| text-encoded secret keys | `from_text` wipes its decode buffer | zeroize the `String` or buffer holding the encoded key |
+| `to_text` secret output | not wiped | zeroize it, or prefer `to_text_secret` (zeroized on drop) |
+| `parse_many` temporaries | zeroized intermediates | returned `PrivateKey`s are zeroized on drop; wipe any seed copy |
 | armor input | not a secret: armor wraps envelopes only | none |
 
 `Psk`'s `Debug` redacts the key but prints the id.

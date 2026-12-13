@@ -6,6 +6,8 @@ use wcp_core::{
     ENC_LEN, Envelope, HEADER_LEN, KeyPair, TAG_LEN, export, info, open, open_inout,
     seal_inout_with_rng, seal_with_rng,
 };
+#[cfg(feature = "alloc")]
+use wcp_core::{export_authenticated, open_capped, open_exact, open_owned};
 
 // deterministic rng for repeatable benchmarks.
 struct Fixed {
@@ -210,6 +212,47 @@ fn size(c: &mut Criterion) {
             })
         });
 
+        #[cfg(feature = "alloc")]
+        {
+            group.bench_function(format!("open_owned/{n}"), |b| {
+                b.iter(|| {
+                    open_owned(
+                        black_box(&info),
+                        keys.private(),
+                        black_box(&sealed),
+                        black_box(AAD),
+                    )
+                    .unwrap()
+                })
+            });
+
+            group.bench_function(format!("open_capped/{n}"), |b| {
+                b.iter(|| {
+                    open_capped(
+                        black_box(&info),
+                        keys.private(),
+                        black_box(&sealed),
+                        black_box(AAD),
+                        black_box(n),
+                    )
+                    .unwrap()
+                })
+            });
+
+            group.bench_function(format!("open_exact/{n}"), |b| {
+                b.iter(|| {
+                    open_exact(
+                        black_box(&info),
+                        keys.private(),
+                        black_box(&sealed),
+                        black_box(AAD),
+                        black_box(n),
+                    )
+                    .unwrap()
+                })
+            });
+        }
+
         // buffers are allocated once per size, outside the timed loop.
         let mut aad_buf = vec![0u8; HEADER_LEN + AAD.len()];
         let mut env_buf = vec![0u8; HEADER_LEN + ENC_LEN + n + TAG_LEN];
@@ -264,6 +307,45 @@ fn size(c: &mut Criterion) {
         group.bench_function(format!("parse/{n}"), |b| {
             b.iter(|| Envelope::parse(black_box(&sealed)).unwrap())
         });
+
+        // export derives a fixed-size secret from the encapsulated key, so
+        // its cost stays flat as n grows; export_authenticated also opens,
+        // so it grows with n. both are measured per envelope.
+        let mut exported = [0u8; 32];
+        group.bench_function(format!("export/{n}"), |b| {
+            b.iter(|| {
+                export(
+                    black_box(&info),
+                    keys.private(),
+                    black_box(&sealed),
+                    black_box(EXPORT_CTX),
+                    &mut exported,
+                )
+                .unwrap()
+            })
+        });
+
+        #[cfg(feature = "alloc")]
+        {
+            // export_authenticated opens with an empty aad, so it needs an
+            // envelope sealed with one.
+            rng.reset();
+            let sealed_no_aad =
+                seal_with_rng(&info, keys.public(), &payload, b"", &mut rng).unwrap();
+            let mut exported_auth = [0u8; 32];
+            group.bench_function(format!("export_authenticated/{n}"), |b| {
+                b.iter(|| {
+                    export_authenticated(
+                        black_box(&info),
+                        keys.private(),
+                        black_box(&sealed_no_aad),
+                        black_box(EXPORT_CTX),
+                        &mut exported_auth,
+                    )
+                    .unwrap()
+                })
+            });
+        }
     }
 
     group.finish();
@@ -348,8 +430,41 @@ fn armor(c: &mut Criterion) {
     let _ = c;
 }
 
+// text is optional; the group is empty when the feature is off.
+fn text(c: &mut Criterion) {
+    #[cfg(feature = "text")]
+    {
+        use wcp_core::{PrivateKey, PublicKey};
+
+        let mut group = c.benchmark_group("text");
+        let keys = KeyPair::from_ikm(IKM).unwrap();
+        let public_text = keys.public().to_text();
+        let private_text = keys.private().to_text();
+
+        group.throughput(Throughput::Bytes(public_text.len() as u64));
+        group.bench_function("public_to_text", |b| {
+            b.iter(|| black_box(keys.public()).to_text())
+        });
+        group.bench_function("public_from_text", |b| {
+            b.iter(|| PublicKey::from_text(black_box(&public_text)).unwrap())
+        });
+
+        group.throughput(Throughput::Bytes(private_text.len() as u64));
+        group.bench_function("private_to_text", |b| {
+            b.iter(|| black_box(keys.private()).to_text())
+        });
+        group.bench_function("private_from_text", |b| {
+            b.iter(|| PrivateKey::from_text(black_box(&private_text)).unwrap())
+        });
+
+        group.finish();
+    }
+    #[cfg(not(feature = "text"))]
+    let _ = c;
+}
+
 #[cfg(feature = "hybrid")]
-criterion_group!(benches, suite, size, armor, hybrid);
+criterion_group!(benches, suite, size, armor, text, hybrid);
 #[cfg(not(feature = "hybrid"))]
-criterion_group!(benches, suite, size, armor);
+criterion_group!(benches, suite, size, armor, text);
 criterion_main!(benches);

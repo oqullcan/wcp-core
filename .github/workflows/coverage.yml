@@ -26,10 +26,10 @@ jobs:
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-tarpaulin
-      # ratchet: fail below 90% line coverage. based on 92.19% measured in
-      # run 49115142187, minus 2pp, floored.
+      # ratchet: fail below 91% line coverage. based on 92.56% measured in
+      # run 49120880056, floored to 92%, minus 1pp.
       - name: coverage
-        run: cargo tarpaulin --workspace --all-features --out Xml --output-dir coverage --timeout 900 --fail-under 90
+        run: cargo tarpaulin --workspace --all-features --out Xml --output-dir coverage --timeout 900 --fail-under 91
       # print the line coverage from the cobertura report into the run output
       - name: line coverage
         if: always()

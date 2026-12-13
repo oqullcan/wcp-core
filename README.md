@@ -282,6 +282,11 @@ factor maps to `Psk`.
   major release, no guarantee before 1.0): see the
   [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).
 
+v1 signatures are frozen for the 1.0 line: `open` and `open_psk` keep
+returning a plain `Vec<u8>`. if you want the plaintext wiped on drop, use
+`open_owned` or `open_psk_owned` instead; any new breaking secret-api
+change waits for a major release or a new wire version.
+
 post-quantum confidentiality and integrity only. no anonymity claim. see the
 [security policy](https://github.com/oqullcan/wcp-core/blob/main/SECURITY.md).
 
