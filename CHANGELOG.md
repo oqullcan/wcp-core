@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.15.1
 
 - fix a secret left in the caller buffer when text decoding fails, and
   zeroize the text decode output on every error path.

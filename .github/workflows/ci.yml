@@ -93,7 +93,7 @@ jobs:
       # run under --no-default-features alone.
       - name: feature matrix test
         run: |
-          for f in alloc hybrid-inout text armor; do
+          for f in alloc hybrid-inout text armor sig; do
             echo "::group::test --no-default-features --features $f"
             cargo test --no-default-features --features "$f"
             echo "::endgroup::"
@@ -104,6 +104,13 @@ jobs:
           cargo check --no-default-features --features wasm --target wasm32-wasip1
       - name: hybrid-inout wasm check
         run: cargo check --no-default-features --features hybrid-inout --target wasm32-unknown-unknown
+      # documented: wasm32 + std does not build because getrandom needs wasm_js.
+      - name: wasm std stays unsupported
+        run: |
+          if cargo check --no-default-features --features std --target wasm32-unknown-unknown 2>/dev/null; then
+            echo "wasm32 + std unexpectedly built; update README"
+            exit 1
+          fi
       - name: embedded check
         run: cargo check --no-default-features --target thumbv7em-none-eabihf
       - run: cargo check --all-features --target i686-unknown-linux-gnu
@@ -145,7 +152,7 @@ jobs:
           toolchain: stable
       - uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
         with:
-          tool: cargo-vet
+          tool: cargo-vet@0.10.3
       - run: cargo vet --locked
 
   semver:
@@ -159,7 +166,7 @@ jobs:
           toolchain: stable
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
-          tool: cargo-semver-checks
+          tool: cargo-semver-checks@0.52.0
       - run: cargo semver-checks check-release
 
   pqc-scan:
@@ -181,11 +188,10 @@ jobs:
           toolchain: stable
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
-          tool: cargo-deny
+          tool: cargo-deny@0.22.3
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
-          tool: cargo-audit
-      - run: cargo generate-lockfile
+          tool: cargo-audit@0.23.0
       - run: cargo deny check
       - run: cargo audit
 

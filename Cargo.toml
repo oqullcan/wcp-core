@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.15.0"
+version = "0.15.1"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -10,7 +10,7 @@ categories = ["cryptography", "no-std"]
 documentation = "https://docs.rs/wcp-core"
 repository = "https://github.com/oqullcan/wcp-core"
 readme = "README.md"
-exclude = [".github/", "fuzz/", "tools/", "api.txt", "interop/"]
+exclude = [".github/", "fuzz/", "tools/", "api.txt", "interop/", "AGENTS.md", "CONTRIBUTING.md", "RELEASE.md", "ROADMAP.md", "deny.toml", "rust-toolchain.toml", "supply-chain/"]
 
 [package.metadata.docs.rs]
 all-features = true
