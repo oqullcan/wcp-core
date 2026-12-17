@@ -20,6 +20,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 hpke = { version = "0.15.2", default-features = false, features = ["mlkem", "aes"] }
 zeroize = { version = "1", default-features = false }
 ml-dsa = { version = "0.1.2", optional = true, default-features = false, features = ["alloc", "zeroize"] }
+libcrux-ml-kem = { version = "0.0.13", optional = true, default-features = false, features = ["mlkem768"] }
+shake = { version = "0.1.0", optional = true, default-features = false, features = ["zeroize"] }
+subtle = { version = "2.6", optional = true, default-features = false }
 
 [[bench]]
 name = "envelope"
@@ -128,6 +131,7 @@ required-features = ["std"]
 
 [features]
 default = ["std"]
+libcrux = ["dep:libcrux-ml-kem", "dep:shake", "dep:subtle"]
 std = ["alloc", "hpke/getrandom"]
 alloc = ["hpke/alloc", "zeroize/alloc"]
 wasm = ["alloc"]

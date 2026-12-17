@@ -38,6 +38,10 @@ pub mod err;
 pub mod hybrid;
 /// key types.
 pub mod key;
+/// optional libcrux-backed kem.
+#[cfg(feature = "libcrux")]
+#[cfg_attr(docsrs, doc(cfg(feature = "libcrux")))]
+pub(crate) mod libcrux;
 /// optional ml-dsa-65 signatures.
 #[cfg(feature = "sig")]
 #[cfg_attr(docsrs, doc(cfg(feature = "sig")))]
@@ -137,7 +141,10 @@ impl Suite {
 const _: () = assert!(SUITE != XWING_SUITE);
 
 // internal hpke suite types, not part of the public api
+#[cfg(not(feature = "libcrux"))]
 pub(crate) type Kem = hpke::kem::MlKem768;
+#[cfg(feature = "libcrux")]
+pub(crate) type Kem = crate::libcrux::MlKem768Libcrux;
 pub(crate) type Kdf = hpke::kdf::KdfShake128;
 pub(crate) type Aead = hpke::aead::AesGcm128;
 

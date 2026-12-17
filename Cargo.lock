@@ -1846,10 +1846,13 @@ dependencies = [
  "criterion",
  "hex",
  "hpke",
+ "libcrux-ml-kem",
  "ml-dsa",
  "proptest",
  "serde_json",
  "sha2",
+ "shake",
+ "subtle",
  "zeroize",
 ]
 
