@@ -2,6 +2,9 @@
 
 ## unreleased
 
+- add SHA-256 provenance hashes for the vector suite.
+- replay every committed fuzz seed as a regression test outside libFuzzer.
+- gate the weekly mutation job at 90% by parsing its outcomes report.
 - add a versioned vector suite manifest and compile-time crypto size checks.
 - document dependency-bump gates and enforce artifact triage in fuzz CI.
 - add exhaustive parser-order tests and a full metadata boundary sweep.

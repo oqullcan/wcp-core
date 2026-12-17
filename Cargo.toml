@@ -82,6 +82,11 @@ path = "tests/corpus.rs"
 required-features = ["std"]
 
 [[test]]
+name = "fuzz_replay"
+path = "tests/fuzz_replay.rs"
+required-features = ["std"]
+
+[[test]]
 name = "export"
 path = "tests/export.rs"
 required-features = ["std"]

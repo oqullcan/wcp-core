@@ -31,3 +31,32 @@ jobs:
           path: mutants.out
           retention-days: 30
           if-no-files-found: ignore
+      # gate provenance: run 49423484119 scored 127/138 = 92.03%; gate set to 90.
+      - name: mutation score gate
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path("mutants.out/outcomes.json")
+          if not path.is_file():
+              print(f"missing {path}")
+              sys.exit(1)
+          data = json.loads(path.read_text())
+          caught = data["caught"]
+          missed = data["missed"]
+          timeout = data["timeout"]
+          unviable = data["unviable"]
+          viable = caught + missed + timeout
+          if viable == 0:
+              print("no viable mutants; no score")
+              sys.exit(1)
+          score = 100.0 * caught / viable
+          threshold = 90
+          print(f"mutation score: {score:.2f}% ({caught}/{viable})")
+          print(f"counts: caught={caught} missed={missed} timeout={timeout} unviable={unviable}")
+          print(f"threshold: {threshold}%")
+          sys.exit(0 if score >= threshold else 1)
+          PY

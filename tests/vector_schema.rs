@@ -7,12 +7,21 @@ mod support;
 
 use support::field;
 
+// the hash manifest sits beside the suite it covers and cannot hash itself.
+const HASH_MANIFEST: &str = "SUITE.sha256";
+// the only suite member stored outside tests/data/.
+const UPSTREAM_JSON: &str = "pq-mlkem768-hkdfsha256-aes128gcm.json";
+
 // every file in tests/data/ must be consumed by a known check or explicitly
 // listed as unhandled, so a new vector file cannot be silently ignored.
 const HANDLED: &[(&str, &str)] = &[
     (
         "SUITE.md",
         "tests/vector_schema.rs (suite_manifest_names_every_data_file)",
+    ),
+    (
+        "SUITE.sha256",
+        "tests/vector_schema.rs (suite_hashes_match)",
     ),
     ("env.txt", "env_vector_schema"),
     ("psk.txt", "psk_vector_schema"),
@@ -36,6 +45,15 @@ fn data_files() -> Vec<String> {
         .collect();
     found.sort();
     found
+}
+
+// suite members in tests/data/; the hash manifest is not a suite member, it
+// records the digests of the others and cannot contain its own.
+fn suite_data_files() -> Vec<String> {
+    data_files()
+        .into_iter()
+        .filter(|name| name != HASH_MANIFEST)
+        .collect()
 }
 
 // files consumed only when a feature is on: (file, check, feature enabled).
@@ -83,17 +101,82 @@ fn every_data_file_is_accounted_for() {
     }
 }
 
-// the suite manifest must exist and name every file in tests/data/ by
-// basename, so a new vector cannot ship without an inventory entry.
+// the suite manifest must exist and name every suite member in tests/data/ by
+// basename, so a new vector cannot ship without an inventory entry. the hash
+// manifest is a companion to SUITE.md, not an inventoried vector.
 #[test]
 fn suite_manifest_names_every_data_file() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/SUITE.md");
     let manifest = std::fs::read_to_string(path).expect("tests/data/SUITE.md is readable");
 
-    for name in data_files() {
+    for name in suite_data_files() {
         assert!(
             manifest.contains(&name),
             "tests/data/{name} is not named in SUITE.md"
+        );
+    }
+}
+
+// the content-addressed companion to SUITE.md must cover exactly the suite
+// members and no others, and every recorded digest must match the file on disk.
+// a provenance-bearing file cannot change without this test failing.
+#[test]
+fn suite_hashes_match() {
+    use sha2::{Digest, Sha256};
+
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/SUITE.sha256");
+    let manifest = std::fs::read_to_string(path).expect("tests/data/SUITE.sha256 is readable");
+
+    let mut listed: Vec<(&str, &str)> = Vec::new();
+    for (n, line) in manifest.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut fields = line.split_whitespace();
+        let hash = fields
+            .next()
+            .unwrap_or_else(|| panic!("line {} has no digest", n + 1));
+        let name = fields
+            .next()
+            .unwrap_or_else(|| panic!("line {} has no basename", n + 1));
+        assert!(fields.next().is_none(), "line {} has extra fields", n + 1);
+        assert_eq!(hash.len(), 64, "line {} is not a sha-256 hex digest", n + 1);
+        assert!(
+            !name.contains('/'),
+            "line {} lists a path instead of a basename",
+            n + 1
+        );
+        assert!(
+            !listed.iter().any(|(_, seen)| *seen == name),
+            "line {} lists {name} twice",
+            n + 1
+        );
+        listed.push((hash, name));
+    }
+
+    let mut expected = suite_data_files();
+    expected.push(UPSTREAM_JSON.to_string());
+    expected.sort();
+    let mut got: Vec<String> = listed.iter().map(|(_, name)| (*name).to_string()).collect();
+    got.sort();
+    assert_eq!(
+        got, expected,
+        "SUITE.sha256 file set drifted from the suite"
+    );
+
+    for (hash, name) in listed {
+        let dir = if name == UPSTREAM_JSON {
+            "vectors"
+        } else {
+            "data"
+        };
+        let full = format!("{}/tests/{dir}/{name}", env!("CARGO_MANIFEST_DIR"));
+        let bytes = std::fs::read(&full).unwrap_or_else(|e| panic!("{full} is readable: {e}"));
+        let actual = hex::encode(Sha256::digest(&bytes));
+        assert_eq!(
+            actual, hash,
+            "sha-256 of tests/{dir}/{name} does not match SUITE.sha256"
         );
     }
 }
