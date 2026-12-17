@@ -35,7 +35,10 @@ no imported audit covers any critical crate above at its locked version
 (`imports.lock` has no entry for them), so every critical crate remains
 exemption-only. retry these three sources on dependency bumps before adding
 new exemptions; remove a critical exemption only when an imported audit
-actually covers that crate+version.
+actually covers that crate+version. after the dependabot crypto bump, the same
+three imports were retried; `cargo vet` then minimized the exemption list to
+the new locked versions automatically, including `ml-dsa 0.1.3` and
+`module-lattice 0.2.7`.
 
 ## known advisory noise
 
