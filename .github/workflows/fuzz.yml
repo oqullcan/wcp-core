@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       # pinned nightly: a floating one can change libfuzzer/rustc behavior
       # between runs. bump it deliberately, together with the corpus.
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: nightly-2026-12-01
       - uses: taiki-e/cache-cargo-install-action@9ee83daaa7b96a6fab930949ecf1122bba04a389 # v3.0.8
