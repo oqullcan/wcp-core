@@ -5,6 +5,8 @@ use crate::{Error, Kem, PRIVATE_SEED_LEN, PUBLIC_LEN};
 
 /// public key.
 ///
+/// its byte length is checked at compile time against the hpke kem type.
+///
 /// # Examples
 ///
 /// ```
@@ -20,7 +22,8 @@ pub struct PublicKey([u8; PUBLIC_LEN]);
 
 /// private seed.
 ///
-/// the seed is zeroized on drop.
+/// the seed is zeroized on drop. its byte length is checked at compile time
+/// against the hpke kem type.
 ///
 /// # Examples
 ///

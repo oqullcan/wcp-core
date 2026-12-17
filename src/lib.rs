@@ -141,6 +141,33 @@ pub(crate) type Kem = hpke::kem::MlKem768;
 pub(crate) type Kdf = hpke::kdf::KdfShake128;
 pub(crate) type Aead = hpke::aead::AesGcm128;
 
+// wire lengths must stay in sync with the hpke types that define them.
+use hpke::{Kem as KemTrait, Serializable, hybrid_array::typenum::Unsigned};
+
+const _: () =
+    assert!(PUBLIC_LEN == <<Kem as KemTrait>::PublicKey as Serializable>::OutputSize::USIZE);
+const _: () =
+    assert!(PRIVATE_SEED_LEN == <<Kem as KemTrait>::PrivateKey as Serializable>::OutputSize::USIZE);
+const _: () =
+    assert!(ENC_LEN == <<Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE);
+const _: () = assert!(TAG_LEN == <hpke::aead::AeadTag<Aead> as Serializable>::OutputSize::USIZE);
+
+#[cfg(feature = "hybrid-inout")]
+const _: () = assert!(
+    crate::hybrid::PUBLIC_LEN
+        == <<crate::hybrid::Kem as KemTrait>::PublicKey as Serializable>::OutputSize::USIZE
+);
+#[cfg(feature = "hybrid-inout")]
+const _: () = assert!(
+    crate::hybrid::PRIVATE_SEED_LEN
+        == <<crate::hybrid::Kem as KemTrait>::PrivateKey as Serializable>::OutputSize::USIZE
+);
+#[cfg(feature = "hybrid-inout")]
+const _: () = assert!(
+    crate::hybrid::ENC_LEN
+        == <<crate::hybrid::Kem as KemTrait>::EncappedKey as Serializable>::OutputSize::USIZE
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

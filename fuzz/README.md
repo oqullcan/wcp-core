@@ -28,7 +28,17 @@ cargo +nightly fuzz cmin armor
 
 ## artifact policy
 
-a crash artifact is never just committed as an artifact. the commit that fixes
-the bug turns it into a named regression unit test (or a minimal, valid
-`seed-*` when it is a structural input) and records the finding in the
-changelog. `artifacts/` stays untracked.
+a crash artifact is never just committed as an artifact. an artifact left under
+`fuzz/artifacts/` without a named regression test is not an acceptable
+long-term state. the workflow for every finding:
+
+1. minimize the artifact with `cargo fuzz cmin <target>`.
+2. copy it to a named regression test in `tests/` with a comment naming the
+   fuzz target and the finding commit (or a minimal, valid `seed-*` when it is
+   a structural input).
+3. remove it from `fuzz/artifacts/` before the fixing commit lands, and record
+   the finding in the changelog.
+
+`artifacts/` stays untracked. ci fails if any file remains under
+`fuzz/artifacts/` unless `ALLOW_FUZZ_ARTIFACTS=1` is set for an intentional
+investigation commit; the artifact is uploaded first so it stays downloadable.

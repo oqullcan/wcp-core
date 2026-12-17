@@ -10,12 +10,33 @@ use support::field;
 // every file in tests/data/ must be consumed by a known check or explicitly
 // listed as unhandled, so a new vector file cannot be silently ignored.
 const HANDLED: &[(&str, &str)] = &[
+    (
+        "SUITE.md",
+        "tests/vector_schema.rs (suite_manifest_names_every_data_file)",
+    ),
     ("env.txt", "env_vector_schema"),
     ("psk.txt", "psk_vector_schema"),
     ("kat-base.txt", "tests/kat.rs"),
     ("negative.txt", "tests/corpus.rs"),
 ];
 const UNHANDLED: &[&str] = &[];
+
+// sorted basenames of every file in tests/data/.
+fn data_files() -> Vec<String> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
+    let mut found: Vec<String> = std::fs::read_dir(dir)
+        .expect("tests/data is readable")
+        .map(|entry| {
+            entry
+                .expect("readable dir entry")
+                .file_name()
+                .into_string()
+                .expect("utf-8 file name")
+        })
+        .collect();
+    found.sort();
+    found
+}
 
 // files consumed only when a feature is on: (file, check, feature enabled).
 // they are always accounted for, and required to exist when the feature is on.
@@ -36,18 +57,7 @@ fn gated_handled() -> &'static [(&'static str, &'static str, bool)] {
 
 #[test]
 fn every_data_file_is_accounted_for() {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data");
-    let mut found: Vec<String> = std::fs::read_dir(dir)
-        .expect("tests/data is readable")
-        .map(|entry| {
-            entry
-                .expect("readable dir entry")
-                .file_name()
-                .into_string()
-                .expect("utf-8 file name")
-        })
-        .collect();
-    found.sort();
+    let found = data_files();
 
     for name in &found {
         let handled = HANDLED.iter().any(|(file, _)| file == name)
@@ -70,6 +80,21 @@ fn every_data_file_is_accounted_for() {
                 "tests/data/{name} is gated on an enabled feature but missing"
             );
         }
+    }
+}
+
+// the suite manifest must exist and name every file in tests/data/ by
+// basename, so a new vector cannot ship without an inventory entry.
+#[test]
+fn suite_manifest_names_every_data_file() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/SUITE.md");
+    let manifest = std::fs::read_to_string(path).expect("tests/data/SUITE.md is readable");
+
+    for name in data_files() {
+        assert!(
+            manifest.contains(&name),
+            "tests/data/{name} is not named in SUITE.md"
+        );
     }
 }
 

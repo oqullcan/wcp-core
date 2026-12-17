@@ -18,7 +18,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
-      # canary: update the runner's lockfile only, never commit it
+      # canary: update the runner's lockfile only, never commit it. show what
+      # moved, then run the full suite (it includes the kat, so a changed
+      # hpke/ml-kem/x-wing/ml-dsa is checked against the known-answer vectors).
+      # crypto bumps must also pass the interop kat (cargo test -p interop
+      # --all-features) and cargo vet --locked; dependabot crypto prs are
+      # reviewed against this rule in CONTRIBUTING.md before merging.
       - run: cargo update
+      - name: lockfile diff after update
+        run: git diff -- Cargo.lock
       - run: cargo test --workspace --all-features
       - run: cargo check --no-default-features

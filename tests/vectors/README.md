@@ -4,6 +4,14 @@ the upstream JSON vector in this directory is official; do not edit it. the
 text vectors in `tests/data/` are local or second-implementation, not
 official.
 
+## inventory and provenance
+
+`tests/data/SUITE.md` is the versioned manifest for the whole collection: it
+lists every committed vector file and its location, and records where each
+file came from (local-generated, independent hpke-rs/libcrux, or official
+upstream). this README is the per-file schema reference; the manifest is the
+index that says which files exist and how each was produced.
+
 ## pq-mlkem768-hkdfsha256-aes128gcm.json
 
 - source: hpkewg/hpke-pq `test-vectors.json`, appendix a.2 of

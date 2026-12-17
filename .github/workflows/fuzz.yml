@@ -95,3 +95,18 @@ jobs:
           name: fuzz-artifacts-${{ matrix.target }}
           path: fuzz/artifacts/${{ matrix.target }}
           if-no-files-found: ignore
+      # an artifact must become a named regression test, not linger in the tree.
+      # uploaded above first, so a crash is still downloadable when this gate fires.
+      - name: reject untriaged fuzz artifacts
+        if: always()
+        env:
+          ALLOW_FUZZ_ARTIFACTS: ${{ vars.ALLOW_FUZZ_ARTIFACTS }}
+        run: |
+          if [ "${ALLOW_FUZZ_ARTIFACTS:-0}" = "1" ]; then
+            echo "ALLOW_FUZZ_ARTIFACTS=1: allowing artifacts for investigation"
+            exit 0
+          fi
+          if find fuzz/artifacts -type f -print -quit 2>/dev/null | grep -q .; then
+            echo "untriaged artifact under fuzz/artifacts/: minimize it, add a named regression test in tests/, then remove it"
+            exit 1
+          fi

@@ -2,6 +2,8 @@
 
 ## unreleased
 
+- add a versioned vector suite manifest and compile-time crypto size checks.
+- document dependency-bump gates and enforce artifact triage in fuzz CI.
 - add exhaustive parser-order tests and a full metadata boundary sweep.
 - raise the coverage gate to 91% and document the v1 signature freeze.
 - benchmark `export_authenticated`, the capped/exact/owned opens and text

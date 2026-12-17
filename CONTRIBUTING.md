@@ -51,6 +51,34 @@ pull request without a matching changelog entry.
   input selects the channel, so the pin is not the channel itself.
 - keep `cargo deny check` and `cargo audit` clean.
 
+## dependency bumps
+
+for any crypto dependency bump (hpke, ml-kem, ml-dsa, x-wing, zeroize, sha3,
+shake, aes, rand_core, getrandom), work on a branch and run this checklist
+before merging:
+
+```sh
+cargo update
+cargo test --workspace --all-features
+cargo test -p interop --all-features
+python3 tools/pqc_scan.py . --fail-on high
+cargo deny check
+cargo audit
+cargo vet --locked
+```
+
+`cargo update` changes only the local `Cargo.lock`; commit that change with the
+bump and review the upstream changelog. `cargo test -p interop --all-features`
+runs the hpke-rs interop kat against the known-answer vectors. all committed
+vectors (`tests/data/`, `tests/vectors/`) and doctests must pass unchanged; the
+workspace test above covers them, and doctests can be rerun with
+`cargo test --all-features --doc`. if accepted bytes change, update spec, kat
+and changelog in the same commit.
+
+dependabot crypto prs must not be merged with `cargo vet` failures. minimize
+existing exemptions with `cargo vet import` before adding any new exemption;
+a new exemption is a last resort, not a way around a failed vet.
+
 ## security reports
 
 do not open public issues for vulnerabilities. see `SECURITY.md` for the private
