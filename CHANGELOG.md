@@ -2,6 +2,9 @@
 
 ## unreleased
 
+- add an embedded fixed-buffer example.
+- record the libcrux backend decision in `ADR-libcrux.md`.
+- close the top surviving header, info and export mutants.
 - add SHA-256 provenance hashes for the vector suite.
 - replay every committed fuzz seed as a regression test outside libFuzzer.
 - gate the weekly mutation job at 90% by parsing its outcomes report.
