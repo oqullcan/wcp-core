@@ -23,7 +23,8 @@ jobs:
         with:
           tool: cargo-mutants
       # scoped to the parse/error/open paths to keep the weekly run short.
-      - run: cargo mutants --file src/env.rs --file src/err.rs
+      # hybrid is enabled so suite-2 branches are tested, not compiled out.
+      - run: cargo mutants --file src/env.rs --file src/err.rs --features hybrid
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -31,7 +32,8 @@ jobs:
           path: mutants.out
           retention-days: 30
           if-no-files-found: ignore
-      # gate provenance: run 49423484119 scored 127/138 = 92.03%; gate set to 90.
+      # gate provenance: local 8324736 run scored 129/138 = 93.48% default
+      # features; gate set to 92. the hybrid-feature run may differ.
       - name: mutation score gate
         if: always()
         run: |
@@ -54,7 +56,7 @@ jobs:
               print("no viable mutants; no score")
               sys.exit(1)
           score = 100.0 * caught / viable
-          threshold = 90
+          threshold = 92
           print(f"mutation score: {score:.2f}% ({caught}/{viable})")
           print(f"counts: caught={caught} missed={missed} timeout={timeout} unviable={unviable}")
           print(f"threshold: {threshold}%")

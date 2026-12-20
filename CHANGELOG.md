@@ -1,5 +1,12 @@
 # changelog
 
+## unreleased
+
+- run mutation testing with the hybrid feature so suite-2 branches are
+  exercised; gate the score at 92%.
+- document why the remaining prefix-length and seal-error mutants are
+  equivalent.
+
 ## 0.16.0
 
 - add an embedded fixed-buffer example.
