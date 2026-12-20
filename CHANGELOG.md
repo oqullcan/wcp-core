@@ -1,6 +1,6 @@
 # changelog
 
-## unreleased
+## 0.16.0
 
 - add an embedded fixed-buffer example.
 - record the libcrux backend decision in `ADR-libcrux.md`.
