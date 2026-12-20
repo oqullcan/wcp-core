@@ -27,7 +27,7 @@ jobs:
         with:
           tool: cargo-tarpaulin
       # ratchet: fail below 91% line coverage. based on 92.56% measured in
-      # run 49120880056, floored to 92%, minus 1pp.
+      # run 50604110929 (946/1022 lines), floored to 92%, minus 1pp.
       - name: coverage
         run: cargo tarpaulin --workspace --all-features --out Xml --output-dir coverage --timeout 900 --fail-under 91
       # print the line coverage from the cobertura report into the run output

@@ -1,1 +1,4 @@
 tests/data/*.txt -text
+tests/data/SUITE.md -text
+tests/data/SUITE.sha256 -text
+tests/vectors/*.json -text

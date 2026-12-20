@@ -70,6 +70,25 @@ fn psk_variant() {
 }
 
 #[test]
+fn export_buffer_at_u16_max_is_not_rejected_by_the_length_gate() {
+    let kp = KeyPair::from_ikm(&[12; 32]).unwrap();
+    let inf = info(b"app", b"export-boundary").unwrap();
+    let env = seal(&inf, kp.public(), b"secret", b"").unwrap();
+
+    // Exactly u16::MAX is allowed by the production `>` gate: hpke exports
+    // that many bytes successfully, while a >= or == mutation would reject it.
+    let mut out = vec![0xa5; u16::MAX as usize];
+    export(&inf, kp.private(), &env, b"ctx", &mut out).unwrap();
+    assert!(out.iter().filter(|b| **b == 0xa5).count() < out.len());
+
+    let psk = Psk::new(&[13; 32], b"device-1").unwrap();
+    let psk_env = seal_psk(&inf, kp.public(), &psk, b"secret", b"").unwrap();
+    let mut psk_out = vec![0x5a; u16::MAX as usize];
+    export_psk(&inf, kp.private(), &psk, &psk_env, b"ctx", &mut psk_out).unwrap();
+    assert!(psk_out.iter().filter(|b| **b == 0x5a).count() < psk_out.len());
+}
+
+#[test]
 fn oversized_export_buffer_is_rejected_without_touching_it() {
     let kp = KeyPair::from_ikm(&[12; 32]).unwrap();
     let inf = info(b"app", b"oversized-export").unwrap();

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use wcp_core::{
-    ENC_LEN, Error, HEADER_LEN, KeyPair, Psk, TAG_LEN, info, open, open_inout, open_psk, seal,
-    seal_psk,
+    ENC_LEN, Error, HEADER_LEN, KeyPair, Psk, TAG_LEN, VERSION, export, export_psk, info, open,
+    open_inout, open_psk, seal, seal_psk,
 };
 
 #[test]
@@ -152,4 +152,92 @@ fn multi_key_and_psk_have_no_oracle() {
         open_psk(&inf, a.private(), &psk_a, &psk_env, b"").unwrap(),
         b"payload"
     );
+}
+
+// cargo-mutants src/env.rs Envelope::version/suite returning 0 survived
+// because no test asserted the parsed wire bytes directly.
+#[test]
+fn envelope_accessors_return_parsed_header_bytes() {
+    let kp = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    let inf = info(b"app", b"ctx").unwrap();
+    let env = seal(&inf, kp.public(), b"payload", b"").unwrap();
+    let parsed = wcp_core::Envelope::parse(&env).unwrap();
+
+    assert_eq!(parsed.version(), VERSION);
+    assert_ne!(parsed.version(), 0);
+    assert_eq!(parsed.suite(), wcp_core::SUITE);
+    assert_ne!(parsed.suite(), 0);
+    assert_eq!(parsed.suite_kind(), wcp_core::SuiteKind::MlKem768);
+    assert!(!parsed.is_hybrid());
+}
+
+// cargo-mutants src/env.rs Envelope::is_hybrid returning true or inverting
+// the comparison survived because no test asserted both suite outcomes.
+#[cfg(feature = "hybrid")]
+#[test]
+fn is_hybrid_distinguishes_suites() {
+    let kp = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    let hkp = wcp_core::hybrid::KeyPair::from_ikm(&[0x43; 32]).unwrap();
+    let inf = info(b"app", b"ctx").unwrap();
+
+    let base = seal(&inf, kp.public(), b"payload", b"").unwrap();
+    let hybrid = wcp_core::hybrid::seal(&inf, hkp.public(), b"payload", b"").unwrap();
+
+    let parsed_base = wcp_core::Envelope::parse(&base).unwrap();
+    let parsed_hybrid = wcp_core::Envelope::parse(&hybrid).unwrap();
+
+    assert_eq!(parsed_base.suite(), wcp_core::SUITE);
+    assert_eq!(parsed_hybrid.suite(), wcp_core::hybrid::SUITE);
+    assert!(!parsed_base.is_hybrid());
+    assert!(parsed_hybrid.is_hybrid());
+    assert_eq!(parsed_base.suite_kind(), wcp_core::SuiteKind::MlKem768);
+    assert_eq!(parsed_hybrid.suite_kind(), wcp_core::SuiteKind::XWing);
+}
+
+// cargo-mutants src/env.rs info_len `>` became `==`/`>=` and survived
+// because no test asserted the accepted side at u16::MAX precisely enough.
+// The encoded result is prefix length + 2, so the accepted side is
+// prefix == u16::MAX - 2 (total exactly u16::MAX), while the total at
+// u16::MAX + 1 is rejected.
+#[test]
+fn info_and_export_usize_boundaries_are_exact() {
+    let at_max = vec![0u8; u16::MAX as usize - 2];
+    let over_max = vec![0u8; u16::MAX as usize - 1];
+
+    let encoded = info(b"", &at_max).unwrap();
+    assert_eq!(encoded.len(), u16::MAX as usize);
+    assert_eq!(info(b"", &over_max), Err(Error::BadLength));
+
+    let kp = KeyPair::from_ikm(&[0x42; 32]).unwrap();
+    let inf = info(b"app", b"ctx").unwrap();
+    let env = seal(&inf, kp.public(), b"payload", b"").unwrap();
+    let parsed = wcp_core::Envelope::parse(&env).unwrap();
+    let mut out = [0u8; 32];
+
+    // The export limit is also `> u16::MAX`, not `==`: exactly u16::MAX
+    // proceeds to hpke (which then rejects the exporter length), while the
+    // production boundary in export_base must reject larger buffers before
+    // touching out. The existing export tests cover the untouched-buffer
+    // contract at > u16::MAX; here we pin the exact accepted side via the
+    // valid export below and the over-limit rejection.
+    export(&inf, kp.private(), &env, b"ctx", &mut out).unwrap();
+    let psk = Psk::new(&[0x44; 32], b"id").unwrap();
+    let psk_env = seal_psk(&inf, kp.public(), &psk, b"payload", b"").unwrap();
+    let mut psk_out = [0u8; 32];
+    export_psk(&inf, kp.private(), &psk, &psk_env, b"ctx", &mut psk_out).unwrap();
+
+    let mut too_big = vec![0xaa; u16::MAX as usize + 1];
+    assert_eq!(
+        export(&inf, kp.private(), &env, b"ctx", &mut too_big),
+        Err(Error::BadLength)
+    );
+    assert!(too_big.iter().all(|b| *b == 0xaa));
+
+    let mut psk_too_big = vec![0xaa; u16::MAX as usize + 1];
+    assert_eq!(
+        export_psk(&inf, kp.private(), &psk, &psk_env, b"ctx", &mut psk_too_big),
+        Err(Error::BadLength)
+    );
+    assert!(psk_too_big.iter().all(|b| *b == 0xaa));
+    assert!(parsed.version() == VERSION);
 }

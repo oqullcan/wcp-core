@@ -12,6 +12,59 @@ file came from (local-generated, independent hpke-rs/libcrux, or official
 upstream). this README is the per-file schema reference; the manifest is the
 index that says which files exist and how each was produced.
 
+## content hashes
+
+`tests/data/SUITE.sha256` is the content-addressed companion to `SUITE.md`. it
+has a header naming the suite version followed by one
+`<sha256 hex>  <basename>` line per suite member, sorted by basename. it covers
+the same file set as the manifest: every file in `tests/data/` except
+`SUITE.sha256` itself (a file cannot hold its own digest), plus
+`pq-mlkem768-hkdfsha256-aes128gcm.json` from `tests/vectors/`.
+
+`suite_hashes_match` in `tests/vector_schema.rs` parses the file, asserts that
+its basenames are exactly that set, and re-checks every digest at test time.
+changing any provenance-bearing vector therefore fails the build until the
+hash file is updated. the header's `vN` must track `suite_version` in
+`SUITE.md` when that version changes.
+
+regenerate from the crate root after any vector change, in the same commit as
+the vector itself:
+
+```sh
+python3 - <<'PY'
+import hashlib
+files = {
+    "SUITE.md": "tests/data/SUITE.md",
+    "env.txt": "tests/data/env.txt",
+    "hybrid.txt": "tests/data/hybrid.txt",
+    "kat-base.txt": "tests/data/kat-base.txt",
+    "kat-hybrid.txt": "tests/data/kat-hybrid.txt",
+    "negative.txt": "tests/data/negative.txt",
+    "pq-mlkem768-hkdfsha256-aes128gcm.json": "tests/vectors/pq-mlkem768-hkdfsha256-aes128gcm.json",
+    "psk.txt": "tests/data/psk.txt",
+}
+lines = ["# sha256 manifest for tests/data/SUITE.md v1"]
+for name in sorted(files):
+    digest = hashlib.sha256(open(files[name], "rb").read()).hexdigest()
+    lines.append(f"{digest}  {name}")
+open("tests/data/SUITE.sha256", "w").write("\n".join(lines) + "\n")
+PY
+```
+
+the equivalent `sha256sum` pipeline (adjust the `v1` header if the suite
+version changed):
+
+```sh
+{
+  echo '# sha256 manifest for tests/data/SUITE.md v1'
+  sha256sum \
+    tests/data/SUITE.md tests/data/env.txt tests/data/hybrid.txt \
+    tests/data/kat-base.txt tests/data/kat-hybrid.txt tests/data/negative.txt \
+    tests/vectors/pq-mlkem768-hkdfsha256-aes128gcm.json tests/data/psk.txt |
+    sed -e 's#  tests/data/#  #' -e 's#  tests/vectors/#  #'
+} > tests/data/SUITE.sha256
+```
+
 ## pq-mlkem768-hkdfsha256-aes128gcm.json
 
 - source: hpkewg/hpke-pq `test-vectors.json`, appendix a.2 of

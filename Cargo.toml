@@ -1,6 +1,6 @@
 [package]
 name = "wcp-core"
-version = "0.15.1"
+version = "0.16.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -85,6 +85,11 @@ path = "tests/corpus.rs"
 required-features = ["std"]
 
 [[test]]
+name = "fuzz_replay"
+path = "tests/fuzz_replay.rs"
+required-features = ["std"]
+
+[[test]]
 name = "export"
 path = "tests/export.rs"
 required-features = ["std"]
@@ -124,6 +129,10 @@ required-features = ["std", "hybrid"]
 [[example]]
 name = "signed"
 required-features = ["std", "sig"]
+
+[[example]]
+name = "embedded"
+required-features = ["std"]
 
 [[example]]
 name = "inspect"

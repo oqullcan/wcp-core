@@ -66,7 +66,8 @@ changes. the groundwork below is done but does not unblock 1.0:
 
 ## later
 
-- optional libcrux backend behind a feature flag
+- optional libcrux backend behind a feature flag - spike passed on
+  `spike/libcrux-kem`; decision in `ADR-libcrux.md` (not merged)
 - constant-time and allocation benchmarks (criterion benchmarks added in 0.6.2)
 - formal checks for the envelope parser
 - hardware-backed key storage integration examples
