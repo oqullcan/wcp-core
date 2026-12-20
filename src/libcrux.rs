@@ -6,7 +6,7 @@
 
 use hpke::{
     Deserializable, HpkeError, Serializable,
-    hybrid_array::{Array, typenum::Unsigned, typenum::U32},
+    hybrid_array::{Array, typenum::U32, typenum::Unsigned},
     kem::SharedSecret,
 };
 use subtle::{Choice, ConstantTimeEq};
