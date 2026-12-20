@@ -412,6 +412,9 @@ pub(crate) fn header(suite: Suite) -> [u8; HEADER_LEN] {
 }
 
 fn info_len(prefix: &[u8], context: &[u8]) -> Result<usize, Error> {
+    // this guard mirrors the total-length check below; either one alone would
+    // reject over-long prefixes with the same error (cargo-mutants: both
+    // mutants in the prefix check are equivalent, the total check dominates).
     if prefix.len() > u16::MAX as usize {
         return Err(Error::BadLength);
     }
@@ -550,7 +553,10 @@ pub(crate) fn seal_inout_base<K: KemTrait>(
     let tag = match ctx.seal_inout_detached(buffer, full) {
         Ok(tag) => tag,
         Err(e) => {
-            // the plaintext was already moved into out
+            // cargo-mutants: the + and * mutants in this slice bound are
+            // equivalent here because seal_inout_detached cannot fail after
+            // setup_sender_with_rng has succeeded (no reachable Err arm);
+            // see the mutant triage notes in CHANGELOG.md.
             out[body..body + pt.len()].zeroize();
             return Err(e.into());
         }
