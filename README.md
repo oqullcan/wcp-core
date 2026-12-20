@@ -1,5 +1,7 @@
 # wcp-core
 
+<img src="cat.jpg" alt="Buz, the project cat" width="640">
+
 [![crates.io](https://img.shields.io/crates/v/wcp-core.svg)](https://crates.io/crates/wcp-core)
 [![docs.rs](https://docs.rs/wcp-core/badge.svg)](https://docs.rs/wcp-core)
 [![license](https://img.shields.io/crates/l/wcp-core.svg)](#license)
