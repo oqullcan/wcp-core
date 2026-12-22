@@ -38,7 +38,10 @@ new exemptions; remove a critical exemption only when an imported audit
 actually covers that crate+version. after the dependabot crypto bump, the same
 three imports were retried; `cargo vet` then minimized the exemption list to
 the new locked versions automatically, including `ml-dsa 0.1.3` and
-`module-lattice 0.2.7`.
+`module-lattice 0.2.7`. after the next crypto bump (`hpke 0.15.3`,
+`hpke-rs 0.8.3`, `libcrux-p384 0.0.4`), the imports were retried first; the
+new versions were not covered, so only their existing exemption versions were
+advanced under the same criteria.
 
 ## known advisory noise
 
