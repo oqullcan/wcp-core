@@ -1,7 +1,10 @@
 # changelog
 
-## unreleased
+## 0.16.1
 
+- bump the crypto dependencies (`hpke 0.15.3`, `hpke-rs 0.8.3`) and refresh
+  their `cargo vet` exemptions; no wire-format change.
+- bump the ci install action.
 - run mutation testing with the hybrid feature so suite-2 branches are
   exercised; gate the score at 92%.
 - document why the remaining prefix-length and seal-error mutants are
