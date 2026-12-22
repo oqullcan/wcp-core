@@ -257,11 +257,11 @@ version = "0.13.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.hpke]]
-version = "0.15.2"
+version = "0.15.3"
 criteria = "safe-to-deploy"
 
 [[exemptions.hpke-rs]]
-version = "0.8.2"
+version = "0.8.3"
 criteria = "safe-to-run"
 
 [[exemptions.hpke-rs-crypto]]
@@ -269,7 +269,7 @@ version = "0.8.1"
 criteria = "safe-to-run"
 
 [[exemptions.hpke-rs-libcrux]]
-version = "0.8.2"
+version = "0.8.3"
 criteria = "safe-to-run"
 
 [[exemptions.hybrid-array]]
@@ -365,7 +365,7 @@ version = "0.0.11"
 criteria = "safe-to-run"
 
 [[exemptions.libcrux-p384]]
-version = "0.0.3"
+version = "0.0.4"
 criteria = "safe-to-run"
 
 [[exemptions.libcrux-platform]]
